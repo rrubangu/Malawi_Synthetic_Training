@@ -1,0 +1,45 @@
+---
+title: "1.1.1 Development Environment"
+date: today
+author: "Rachel Rubanguka Hoops"
+format: 
+  html
+execute:
+  enabled: false
+editor: visual
+---
+
+### 
+
+The L2SWBM (Large Lake Statistical Water Balance Model) is set up within an RStudio Project environment. At the time of writing, the model was run using RStudio version 2026.01.1 (Build 403, “Apple Blossom”) with R version 4.5.3 (2026-03-11) on a macOS system (Darwin 25.3.0, arm64 architecture, Apple Silicon) :contentReference[oaicite:0]{index="0"}.
+
+Renv is not currently used due to compatibility issues encountered during setup.
+
+::: {.callout-note .two-color-note}
+In general, the setup is expected to work on both Mac and Windows computers, provided that the systems are reasonably up to date.
+:::
+
+# Getting Started
+
+Want a quick setup without going through all the steps?
+
+Just install:\
+1. R \
+2. RTools (for Windows only) \
+3. RStudio
+
+Then install the package listed below:
+
+```{r}
+library(rjags)
+
+
+```
+
+# Step by Step Guide
+
+1.  Download R from the following link: [Download R Here](https://cran.r-project.org/)
+
+2.  For windows, download R Tools from the same website. Make sure it says it works for the same version of R you downloaded. This [link](https://i.imgur.com/zL1FniQ.png) shows which version of Rtools you could use for each R version.
+
+3.  Download RStudio from the following link: [Download R Studo Here](https://posit.co/download/rstudio-desktop/)

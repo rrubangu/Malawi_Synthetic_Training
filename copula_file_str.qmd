@@ -1,0 +1,160 @@
+---
+title: "2.1.4 Copula File Structure"
+execute:
+  eval: false
+editor: visual
+editor_options: 
+  chunk_output_type: inline
+---
+
+## Model Files Structure
+
+The Lake Malawi Copula model is organized into several main folders:
+
+-   `data`
+-   `code`
+-   `output`
+-   `params`
+-   `classes`
+
+Each folder plays a specific role in running and understanding the model. The sections below explain what each folder contains.
+
+The Copula workflow is intended to be run after the L2SWBM workflow has completed. Required L2SWBM outputs are copied into the Copula `data` folder before running the Copula scripts.
+
+------------------------------------------------------------------------
+
+## Data
+
+This folder contains the input and supporting data used by the Copula model.
+
+The Copula `data` folder receives key outputs from the L2SWBM workflow. These files are used as inputs to the Copula scripts.
+
+Examples include:
+
+-   **`L2SWBM_Medians_Table.csv`**\
+    Median L2SWBM component estimates. This file is created by `03_L2SWBM_Medians_Table.Rmd` in the L2SWBM workflow and copied into the Copula `data` folder.
+
+-   **`jSample_Joker.rds`**\
+    Raw posterior sample output from the L2SWBM workflow. This file is used by the main Copula script to build and sample the Copula model.
+
+-   **`workflow_config.json`**\
+    Configuration file written by the L2SWBM workflow. This tells the Copula scripts whether the active workflow is using synthetic or real data and provides labels/notes used in plots.
+
+-   **`L2SWBM_Malawi_data_synthetic.xlsx`**\
+    Synthetic/public-safe L2SWBM input dataset used for the public demonstration workflow.
+
+-   **`L2SWBM_Malawi_data_FINAL.xlsx`** and **`L2SWBM_Malawi_data_FINAL.csv`**\
+    Original/internal L2SWBM input data files. These should only be used by users who have access to the restricted real data.
+
+-   **Archive/**\
+    Older datasets or supporting files that are not part of the main workflow.
+
+Restricted real data should not be included in the public GitHub repository. Public examples should use synthetic or public-safe demonstration files only.
+
+------------------------------------------------------------------------
+
+## Params & Output
+
+The model uses parameter files in the `params` folder to define different simulation setups. Each parameter file represents a specific model run, called a *trial*.
+
+Each trial has a unique name, and its results are saved in a matching folder inside `output`.
+
+### Key Parameters
+
+-   `"l2s_in_st"`: Start year of input L2SWBM data\
+
+-   `"l2s_in_end"`: End year of input L2SWBM data
+
+-   `"cal_0"`: Start year used for calibration\
+
+-   `"cal_n"`: End year used for calibration
+
+-   `"sim_0"`: Forecast start year\
+
+-   `"sim_n"`: Forecast end year
+
+-   `"gen"`: Number of simulations to generate
+
+-   `"horizon"`: Length of the forecast period
+
+-   `"struct_name"`: File name for the saved copula model
+
+-   `"psamp_name"`: File name for raw simulation outputs
+
+-   `"samp_name"`: File name for processed simulation outputs
+
+-   `"medInput"`: L2SWBM medians table used by the Copula model
+
+-   `"trial_name"`: Name of the model run (very important)
+
+-   `"trial_descrip"`: Description of the model setup
+
+-   `"window_length"`: Length of the model window
+
+-   `"matching_window"`: Matching period used in simulations
+
+-   `"start_month"`: Month the simulation begins (1 = January)
+
+-   `"plot.dir"`: Folder where plots are saved
+
+-   `"rds_objects.dir"`: Folder where model objects are saved and loaded
+
+------------------------------------------------------------------------
+
+### Output Structure
+
+Each model run creates its own folder based on the `trial_name`.
+
+For example:
+
+``` text
+output/rvine_1yr_Malawi/
+```
+
+Inside each output folder:
+
+-   **plots/** Contains all figures and visual results.
+-   **rds_objects/** Stores saved model objects to avoid rerunning the model.
+
+Examples of saved model objects include:
+
+-   `CDFs.rds`
+-   `PERErryear.rds`
+-   `copulaPrediction.rds`
+-   `copulaPredictionT.rds`
+-   `simList.rds`
+
+Some model runs reuse objects from other runs instead of creating new ones.
+
+## Code
+
+This folder contains all scripts used to run the model and generate results.
+
+Key files include:
+
+-   **`01_Malawi_Copula.Rmd`**\
+    The main Copula workflow script. It reads L2SWBM median values and posterior samples, constructs the Copula input matrix, fits/samples the vine Copula model, transforms the Copula samples back to physical units, and saves the simulated component time series for downstream scripts.
+
+-   **`02_Malawi_Copula_Back2Back_Analysis.Rmd`**\
+    Runs the back-to-back water-level simulation. It uses the Copula-simulated water-balance components, initializes lake stage using the active L2SWBM input file, calculates monthly lake levels, and saves a back-to-back water-level plot.
+
+-   **`03_Try_Copula_Final.Rmd`**\
+    Generates final Copula forecast plots from the Copula simulation outputs. This script creates the main water-level visualization products used to evaluate and communicate the Copula forecast.
+
+-   **`04_Malawi_Copula_Correlation_Validation_Final.Rmd`**\
+    Checks whether the Copula-generated simulations preserve the relationships among precipitation, evaporation, and runoff. It creates monthly correlation-validation plots.
+
+-   **`Set_Config_And_Load_Post_Model_Data.R`**\
+    Legacy helper script retained in the code folder. The scripts read configuration files and load required outputs directly, but this helper may still be useful for older workflows or reference.
+
+-   **`classes/`**\
+    Contains helper classes or support code used by the Copula model.
+
+-   **`Archive/`**\
+    Contains older versions of scripts or supporting files that are not part of the main workflow.
+
+------------------------------------------------------------------------
+
+## What’s Next?
+
+In the following sections, we will explain how the model works and walk through the code step by step. Don’t worry if everything is not clear yet — it will become easier as you go.

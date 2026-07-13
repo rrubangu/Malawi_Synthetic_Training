@@ -1,0 +1,2097 @@
+---
+title: "2.2.2 copula_diving_deeper_run_model"
+execute:
+  eval: false
+editor: visual
+editor_options: 
+  chunk_output_type: inline
+---
+
+## Diving Deeper: Running the Copula Model for the First Time
+
+At this stage, you should be familiar with:
+
+-   The structure of the model files
+-   Basic use of R and RStudio
+-   The general idea behind the copula-based forecasting approach
+
+In this section, we walk through one example of how to run the Lake Malawi forecasting model.
+
+------------------------------------------------------------------------
+
+### 
+
+## Initial Steps
+
+1.  Open RStudio using the project file (e.g., `.RProj`)
+
+2.  In the **Files** tab, navigate to the `Code` folder
+
+3.  Open the main model script (e.g., `MalawiCopula.R`)
+
+4.  Make sure your R environment is clear
+
+You are now ready to begin running the model.
+
+------------------------------------------------------------------------
+
+## **Setting up the Config**
+
+### 1. Loading the required packages
+
+The first section of the script loads all of the R packages needed for the model. These packages support data handling, date formatting, probability distributions, JSON input, progress tracking, and vine copula modeling. Since the packages should already be installed during setup, this step simply makes them available in the current R session.
+
+Run this section first before moving on, since the rest of the script depends on these libraries being loaded correctly.
+
+# `MalawiCopula.R`
+
+```         
+L2s.med.rds
+        ↓
+PERErryear.rds
+        ↓
+Rvine structure (copula model)
+        ↓
+copulaPredictionTByGen.rds
+        ↓
+CDFs.rds (conversion)
+        ↓
+simList.rds  ⭐
+        ↓
+Water level model + plots
+```
+
+1.  in `MalawiCopula.R`you will find the following libraries
+
+```{r }
+# Load all packages needed for data processing, date handling,
+# statistical distributions, and copula modeling
+library(data.table)  
+library(stats)
+library(dplyr)       
+library(tidyr)
+library(zoo)
+library(FAdist)
+library(progress)
+library(lubridate)
+library(rjson)
+library(rvinecopulib)
+library(brms, include.only = c("qshifted_lnorm"))
+
+```
+
+## 2. Loading model settings and directories
+
+The next section defines the main settings for the run. First, the code specifies the **trial name**, which tells the script which parameter file to use. Then it sets whether the model should be run completely from scratch or whether previously saved objects can be reused.
+
+After that, the script defines the main working directory, along with folders for input data and model output. A check is included to confirm that the required parameter file exists. If it does not, the script stops with an error so the user knows exactly what is missing. Finally, the parameter file is read in and printed so the model settings can be reviewed before continuing.
+
+```{r }
+
+## Trial Name ##
+trial_name = "rvine_1yr_Malawi" # this tryname create new folder in the output folder
+
+## Set Booleans ##
+run_from_scratch = T
+
+## Set directory path variables ##
+#setwd("C:/Users/gossarda/Documents/Lake Malawi/MalawiCopula2025")
+setwd("/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025")
+main.dir <- getwd() # current script (Retrieves correct path if script opened directly <i.e. not through RStudio>)
+data.dir <- file.path(main.dir,"data")   # collected data
+output.dir <- file.path(main.dir, "output")     # output from script
+
+
+# Gather parameter for trial - throw error if parameter file doesn't exist
+if(!file.exists(file.path(main.dir, "params",paste0(trial_name,".json")))) {
+  stop(paste0("No parameter file found with path: ",file.path("params",paste0(trial_name,".json"))))
+}
+  
+# Read Param File 
+params <- fromJSON(file =file.path("params",paste0(trial_name,".json")))
+print(params)
+```
+
+## 3. Creating the output folders
+
+Before the model can save any results, it needs the correct output folder structure. This section checks whether the folders for the selected trial already exist. If they do not, the script creates them automatically. This includes folders for plots and saved R objects.
+
+The script also writes the trial description into a README file, which is useful for keeping track of what each run represents. This helps make the workflow more organized and reproducible.
+
+```{r }
+# Create output directory if not already created ##
+if (!file.exists(file.path(output.dir,trial_name))){
+  print("Creating New Trial Directory, Must run copula from scratch.")
+  dir.create(file.path(output.dir, trial_name)) # Create Trial Folder
+  dir.create(file.path(output.dir, trial_name, "plots")) # Create Trial Plots Folder
+  dir.create(file.path(output.dir, trial_name, "rds_objects")) # Create Trial Plots Folder
+  run_from_scratch = T
+  
+}
+
+# With git, this specific folder may not be created, so we check that.
+if (!file.exists((file.path(output.dir, trial_name, "rds_objects")) )) {
+  dir.create(file.path(output.dir, trial_name, "rds_objects")) # Create Trial Plots Folder
+  
+}
+
+# Write trial description to file
+writeLines(params$trial_descrip, file.path(output.dir, trial_name,"README.txt"))
+
+```
+
+# Read & Format Input Data
+
+## 1. Reading and preparing the main input data
+
+The first step in this section is to read in the lake area data and the L2SWBM median output data. The area data is needed later when converting some water balance components into rate form. The script then selects only the rows of area data that match the L2SWBM analysis period, so that all input datasets cover the same time range.
+
+Next, the model reads the median L2SWBM values for precipitation, evaporation, natural runoff, and error. These are saved as a matrix so they can be used more easily in later calculations. The script also loads the full L2SWBM sample object (`jSample`) so uncertainty information is available if needed.
+
+After loading the sample object, the code identifies and keeps only the columns related to Lake Malawi precipitation, evaporation, natural runoff, and model error. This reduces the dataset to only the variables that are relevant for the forecasting workflow.
+
+Then the code prepares the median data and sampled data in rate form, and adds a `Date` column so each row is tied to a specific month. This makes the data easier to align in later modeling steps.
+
+```{r }
+#########################
+####*** Data Intake & Processing ***###
+####*####################
+###*************************************************************************************************************###
+print("Reading Data")
+#why MalawiArea.csv is mixed start from 2041 t0 2046 and from 1950 to 2018***********************************????????????????????????????????????????????????? 
+## Load Area ##
+area.raw <- read.csv(file.path(data.dir,"MalawiArea.csv"))
+
+# Select only dates corresponding to the L2SWBM output time range 
+area     <- area.raw[which(grepl(as.character(substr(params$l2s_in_st,3,4)),area.raw[,1]))[1]:
+                     which(grepl(as.character(substr(params$l2s_in_end,3,4)),area.raw[,1]))[12],]
+
+
+## Load L2SWBM Median Data ##
+L2s.med <- as.matrix(fread(file.path(data.dir,params$medInput),header=T,select=c("PMed","EMed","NRMed","ERRMed")))
+saveRDS(L2s.med,file.path(params$rds_objects.dir,"L2s.med.rds"))
+
+#anna forgot this#################???????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????
+# Load L2SWBM All Data ##
+jSample = readRDS(file.path("data","jSample_Joker.rds"))
+
+############testing in the terminal
+# jRaw <- readRDS(file.path("data","jSample_Joker.rds"))
+# cat("Class:\n")
+# print(class(jRaw))
+# cat("\nDimensions:\n")
+# print(dim(jRaw))
+# cat("\nHas colnames?\n")
+# print(!is.null(colnames(jRaw)))
+# cat("\nHas rownames?\n")
+# print(!is.null(rownames(jRaw)))
+# cat("\nFirst 10 colnames:\n")
+# print(head(colnames(jRaw), 10))
+# cat("\nFirst 10 rownames:\n")
+# print(head(rownames(jRaw), 10))
+# cat("\nTop-left 5x5 block:\n")
+# print(jRaw[1:5, 1:5])
+##########end test
+
+
+precip_cols_jSample = which(grepl("MalawiPrecip", colnames(jSample)))
+evap_cols_jSample = which(grepl("MalawiEvap", colnames(jSample)))
+nr_cols_jSample = which(grepl("MalawiNatRunoff", colnames(jSample)))
+err_cols_jSample = which(grepl("MalawiError", colnames(jSample)))
+jSample = jSample[,c(precip_cols_jSample,evap_cols_jSample,nr_cols_jSample,err_cols_jSample)]
+precip_cols_jSample = which(grepl("MalawiPrecip", colnames(jSample)))
+evap_cols_jSample = which(grepl("MalawiEvap", colnames(jSample)))
+nr_cols_jSample = which(grepl("MalawiNatRunoff", colnames(jSample)))
+err_cols_jSample = which(grepl("MalawiError", colnames(jSample)))
+##################################################
+
+
+## Convert P and E to rates in ft/month from kaf(kilo acre feet) using area????????????????????rechange the comm we did not multiply by 1000
+L2s.med.rate <- L2s.med
+
+L2s.med.rate[,1:2] <- L2s.med.rate[,1:2]
+L2s.med.rate<-L2s.med.rate[1:348,]
+L2s.med.rate = as.data.frame(L2s.med.rate )
+L2s.med.rate$Date = seq(ymd('1989-01-01'),ymd('2017-12-01'),by='months') # forcusting the past!!!!!ask drew if we use prior data range or not( he said Not to include the prior), he said we start. when the analysis starts and move forwards!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+##################################################################################################march 5 below
+jSample.rate <- t(jSample) * 1000
+jSample.rate[c(precip_cols_jSample,evap_cols_jSample),] <- jSample.rate[c(precip_cols_jSample,evap_cols_jSample),]/area[,2]
+jSample.rate = as.data.frame(jSample.rate )
+jSample.rate$Date  = seq(ymd('1989-01-01'),ymd('2017-12-01'),by='months')
+##################################################################################################march 5 below
+
+```
+
+## 2. Building the copula input matrix
+
+### 1. Creating column and row names
+
+The next step is to reshape the input data into a form that the copula model can use. To do that, the code first creates the column names for the matrix. These names are designed to carry several pieces of information at once: the month, the year position within the forecasting window, whether the value belongs to the antecedent or forecast part of the sequence, and which water balance component it represents.
+
+This naming system is important because the same month can appear in more than one place in the forecasting window. The labels help distinguish those positions clearly.
+
+```{r }
+
+#Generate our column and row names for the data matrix. See the following code.
+# Set up Columns in Copula Input - it makes more sense to read the output "cols" then parse the code.
+components = c("P","E","R","Err")
+
+# Locate first & last month of array 
+month_start = params$start_month - params$matching_window
+while (month_start<0) {
+  month_start = 12 + month_start
+}
+# Locate last month of array
+month_end = params$window_length+ month_start -1
+if (month_end>12) {
+  month_end = month_end %% 12
+}
+
+cols = array(NA)
+counter = 1
+for (i in c(1:params$window_length)) {
+  yr_val = (i-1)%/%12 + 1
+  colname = paste0(month.abb[(month_start+i-2)%%12 + 1],".",yr_val)
+  
+  prefix = ""
+  if (!(i>params$matching_window)) {
+    prefix = "A" # As in Antecedent
+  } else {
+    prefix = "F"
+  }
+  colname = paste0(colname,".",prefix)
+  for (c in components) {
+    cols[counter] = paste0(colname,".",c)
+    counter = counter + 1
+  }
+
+}
+
+
+```
+
+### 2. Creating the matrix framework
+
+Once the column names are ready, the script creates row names based on the starting date of each sequence. These row names are mainly for readability, so the user can tell what time period each row represents.
+
+An empty matrix called `PERErryear` is then created. This matrix will later hold all of the aligned water balance data in the format required for copula fitting.
+
+```{r }
+
+## Generate matrix records - How many months in L2SWBM that we're using
+
+length_of_record = (params$cal_n - params$cal_0 + 1) * 12
+
+# Determine Start Dates of Each Row, this just helps readablity in what date each row starts at, it means nothing. 
+start_dates = array(NA) 
+date =  L2s.med.rate$Date[1] %m+% months(month_start-1)
+end_date = date %m+% months(params$window_length -1)
+counter = 1
+while (end_date<L2s.med.rate$Date[length(L2s.med.rate$Date)]) {
+  start_dates[counter] = as.character(date)
+  counter = counter + 1
+  # Work backwards to determine antecedent start in next window
+  date = date %m+% months(12)
+  end_date = date %m+% months(params$window_length -1)
+}
+
+print("Constructing Input Matrix")
+PERErryear <- matrix(ncol = length(cols), nrow =length(start_dates)) # Decided we can't forecast months, but matching_window months should be the previous period.
+colnames(PERErryear) <- cols
+rownames(PERErryear) <- as.character(start_dates) 
+
+```
+
+### 3. Filling the input matrix with data
+
+At this point, the matrix structure exists but does not yet contain values. This section fills the matrix by looping through each row and each column, matching each matrix position to the appropriate date and water balance component in the original dataset.
+
+By the end of this step, the data has been fully reorganized into the time-structured format needed for copula modeling. The completed matrix is then saved for possible future use.
+
+```{r }
+
+
+# Fill Data
+for (r in seq_along(start_dates)) {
+  date = ymd(start_dates[r])
+  for (c in seq_along (cols)) { 
+      col_split = strsplit(cols[c],split="\\.")[[1]] # [Month,Forecast/Antecedent,Component]
+      cur_date = date%m+% months((as.numeric(c)-1) %/% 4 + 1 - 1)
+      component_index = which(components == col_split[4])
+      PERErryear[r,c] = L2s.med.rate[which(L2s.med.rate$Date == cur_date),component_index]
+  }
+}
+
+
+
+saveRDS(PERErryear,file.path(params$rds_objects.dir,"PERErryear.rds"))
+
+```
+
+# Running the Model
+
+### 1. Converting data to 0–1 space
+
+Copula models work with data transformed to the unit interval, meaning all values must be converted to the range from 0 to 1. This section performs that transformation using rank-based pseudo-observations.
+
+The transformed matrix keeps the same row and column names as the original input matrix, so it remains easy to track what each value represents.
+
+```{r }
+## Convert observations to [0,1] using rank-ordered Weibull plotting position
+pseudo <- pseudo_obs(PERErryear) 
+colnames(pseudo)=cols
+rownames(pseudo)=rownames(PERErryear)
+```
+
+## 2. Fitting the vine copula
+
+This section fits the vine copula structure to the transformed data. If the model has already been created and saved previously, the script can load it instead of refitting it. Otherwise, it fits a new vine copula and saves it for later use.
+
+This is one of the main modeling steps, since it captures the dependence structure across all variables in the input matrix.
+
+```{r }
+## Generate new copula structure if calibration timeframe changes
+if (!run_from_scratch) {
+  struct_vine = readRDS(file.path(params$rds_objects.dir,params$struct_name))
+  
+}else {
+  print("Fitting Copula")
+  
+  struct_vine <- vinecop(pseudo) #vinecop
+  saveRDS(struct_vine,file.path(params$rds_objects.dir,params$struct_name))
+}
+
+```
+
+### 3. Sampling from the copula
+
+After fitting the vine copula, the next step is to generate simulated samples from it. These samples are still in 0–1 space, but they represent possible future combinations of the modeled variables based on the fitted dependence structure.
+
+If previous samples already exist, the script can load them. Otherwise, it generates a new set and saves them.
+
+```{r }
+if (!run_from_scratch) {
+    copulaPrediction <- readRDS(file.path(params$rds_objects.dir,params$psamp_name))
+
+} else {
+    print("Sampling Copula")
+
+    copulaPrediction <-  rvinecop(params$gen*params$horizon,struct_vine)
+    colnames(copulaPrediction) <- cols
+    rownames(copulaPrediction) <- as.character(rep(1,params$gen*params$horizon))
+    saveRDS(copulaPrediction,file.path(params$rds_objects.dir,params$psamp_name))
+}
+print("Formatting Output")
+```
+
+# Post-Processing
+
+Now that the script has simulated one-year samples in 0–1 space, the next goal is to convert those values back into their original physical units. After that, the samples can be rearranged into longer time series for forecasting and scenario analysis.
+
+## 1. Generating the CDF parameters
+
+To transform the simulated copula output back to real values, the model first estimates distribution parameters for each water balance component. In this setup, precipitation is treated with a gamma distribution, evaporation with a normal distribution, runoff with a shifted lognormal distribution, and error with a normal distribution.
+
+These fitted parameters are stored in a list and later used in the inverse transformation step.
+
+```{r }
+
+
+#Generating CDFs. We have to fit our input data to create the component CDFs. This code does that.
+# Generate Parameters for each distribution that will be used to transform data out of 0-1 space
+CDFs = vector(mode="list",length=(4*(params$window_length)))
+for (rep in 1:(params$window_length/12)){
+  bumper = 48*(rep-1)
+  for (i in 1:(12)){
+    ### Appropriate Indexing
+    pnum = (4*(i-1))+1      # 1,5,7...45
+    enum = (4*(i-1))+2      # 2,6,8...46
+    rnum = (4*(i-1))+3      # 3,7,9...47
+    errnum = (4*(i-1)+4)    # 4, 8, 12, ....48
+    p = PERErryear[,pnum]
+    e = PERErryear[,enum]
+    r = PERErryear[,rnum]
+    err = PERErryear[,errnum]
+    #Precip gamma
+    CDFs[[bumper+pnum]]$x.bar_s = mean(p, na.rm=T)
+    CDFs[[bumper+pnum]]$theta_s = log(CDFs[[pnum]]$x.bar_s)-mean(log(p),na.rm = TRUE)
+    CDFs[[bumper+pnum]]$shape   = 1/(4*CDFs[[pnum]]$theta_s)*(1+sqrt(1+4*CDFs[[pnum]]$theta_s/3))
+    CDFs[[bumper+pnum]]$rate    = CDFs[[pnum]]$shape/CDFs[[pnum]]$x.bar_s
+    CDFs[[bumper+pnum]]$scale   = 1/CDFs[[pnum]]$rate
+    CDFs[[bumper+pnum]]$thres   = 0
+    #Evap normal
+    CDFs[[bumper+enum]]$mean    = mean(e,na.rm=T)
+    CDFs[[bumper+enum]]$var     = var(e,na.rm=T)
+    CDFs[[bumper+enum]]$std     = sqrt(CDFs[[enum]]$var)
+    CDFs[[bumper+enum]]$prec    = 1/CDFs[[enum]]$var
+    #Runoff lognormal
+    CDFs[[bumper+rnum]]$logmean = mean(log(r))
+    CDFs[[bumper+rnum]]$logvar  = var(log(r))
+    CDFs[[bumper+rnum]]$logstd  = sqrt(CDFs[[rnum]]$logvar)
+    CDFs[[bumper+rnum]]$logprec = 1/CDFs[[rnum]]$logvar
+    CDFs[[bumper+rnum]]$shift   = 0
+    #Error normal
+    CDFs[[bumper+errnum]]$mean    = mean(err,na.rm=T)
+    CDFs[[bumper+errnum]]$var     = var(err,na.rm=T)
+    CDFs[[bumper+errnum]]$std     = sqrt(CDFs[[errnum]]$var)
+    CDFs[[bumper+errnum]]$prec    = 1/CDFs[[errnum]]$var
+    
+  }
+}
+
+saveRDS(CDFs,file.path(params$rds_objects.dir,"CDFs.rds"))
+
+```
+
+## 2. Converting from 0–1 space back to real space
+
+Once the distribution parameters are available, the script applies the appropriate inverse distribution functions to transform each simulated value back into its original units. This produces a new object that contains simulated precipitation, evaporation, runoff, and error values in real space instead of uniform space.
+
+This is the version of the simulation that can later be interpreted physically and used in forecasting analyses.
+
+```{r }
+
+#2 Convert to Real Space
+#Create new matrix to store transformed data
+if (!run_from_scratch) {
+  copulaPredictionT = readRDS(file.path(params$rds_objects.dir,params$samp_name))
+} else {
+copulaPredictionT = copulaPrediction #Placeholder, real values will replace [0,1] below
+#Transform Data 
+for (i in 1:(params$window_length)){
+  ### Appropriate Indexing
+  pnum = (4*(i-1))+1
+  enum = (4*(i-1))+2
+  rnum = (4*(i-1))+3
+  errnum = (4*(i-1))+4
+  p = copulaPrediction[,pnum]
+  e = copulaPrediction[,enum]
+  r = copulaPrediction[,rnum]
+  err = copulaPrediction[,errnum]
+  #Precip
+  copulaPredictionT[,pnum] = qgamma3(p,shape=CDFs[[pnum]]$shape, 
+                                     scale=CDFs[[pnum]]$scale,
+                                     thres=CDFs[[pnum]]$thres)
+  #Evap
+  copulaPredictionT[,enum] = qnorm(e,mean=CDFs[[enum]]$mean,
+                                   sd=CDFs[[enum]]$std)
+  #Runoff 
+  copulaPredictionT[,rnum] = qshifted_lnorm(r,meanlog=CDFs[[rnum]]$logmean,
+                                            sdlog=CDFs[[rnum]]$logstd,
+                                            shift=CDFs[[rnum]]$shift)
+  #Error
+  copulaPredictionT[,errnum] = qnorm(err,mean=CDFs[[errnum]]$mean,
+                                     sd=CDFs[[errnum]]$std)
+}
+
+saveRDS(copulaPredictionT,file.path(params$rds_objects.dir,params$samp_name))  
+}
+
+```
+
+## 3. Performing back-to-back sampling
+
+Normally, this step could be done in a separate script, but here it is included directly. The purpose is to take the one-year simulated sequences and connect them back-to-back so that longer simulations can be formed.
+
+Because the model has four separate components, the code first separates the transformed output by component. Then, for each component, it rearranges the one-year simulated sequences into longer continuous simulations across the full forecast horizon.
+
+The result is a list where each element corresponds to one component, and each element contains long monthly simulations. This makes the output much easier to use for downstream forecasting, scenario testing, and plotting.
+
+The script also creates another version of the transformed output organized by simulation number, which can be useful for later analysis steps.
+
+```{r }
+
+# 3 . Perform Back2Back Sampling 
+###*************************************************************************************************************###
+##############################
+####*** Data Formatting ***###
+##############################
+###*************************************************************************************************************###
+
+# More and More, the following code is less useful as specifing the diversion and climate scenarios is more important. It is safe to ignore. 
+
+
+## Restructure to create list of 4 elements, 1 for each component
+## Rows are months and Columns are simulation year, labeled
+## 1 Precipitation 2 Evaporation 3 Natural Runoff 4 Error
+simMatrixListbyComp = vector(mode = "list", length = 4)
+for (m in 1:(params$window_length)){
+  for (c in 1:4){
+    simMatrixListbyComp[[c]] = cbind(simMatrixListbyComp[[c]], copulaPredictionT[,((m-1)*4)+c])
+  }
+}
+
+
+#Restructure to create columns that are each one simulation of one component
+## columns are simulation number and rows are simulation month
+# So it would be oct, nov, dec, jan, etc.. for this wl calculation, we're gonna what each month to be a column 
+if (!run_from_scratch) {
+  simList <- readRDS(file.path(params$rds_objects.dir,"simList.rds"))
+  # Save each component as CSV
+  # write.csv(simList[[1]], file.path(params$rds_objects.dir,"simList_precip.csv"), row.names = FALSE)
+  # write.csv(simList[[2]], file.path(params$rds_objects.dir,"simList_evap.csv"), row.names = FALSE)
+  # write.csv(simList[[3]], file.path(params$rds_objects.dir,"simList_inflow.csv"), row.names = FALSE)
+  # write.csv(simList[[4]], file.path(params$rds_objects.dir,"simList_error.csv"), row.names = FALSE)
+  
+} else {
+  simList = vector(mode="list", length=4)
+  for (c in 1:4){
+    simList[[c]] = matrix(nrow=params$horizon*params$window_length,ncol=params$gen) 
+    for (g in 1:params$gen){
+      range = ((g-1)*params$horizon)+1
+      temp = as.vector(t(simMatrixListbyComp[[c]][range:(range+params$horizon-1),]))
+      simList[[c]][,g] = temp
+    }
+  }
+  
+  saveRDS(simList,file.path(params$rds_objects.dir,"simList.rds"))
+}
+
+#Restructure to create list of CopulaPredictionT format for each simulation
+if (!run_from_scratch) {
+  copulaPredictionTByGen <- readRDS(file.path(params$rds_objects.dir,"copulaPredictionTByGen.rds"))
+} else {
+  copulaPredictionTByGen = vector(mode="list", length=params$gen)
+  begins = seq(from=1, to=length(copulaPredictionT[,1]), by=params$horizon)
+  ends = begins+((length(copulaPredictionT[,1])/params$gen)-1)
+  for (g in 1:params$gen){
+    copulaPredictionTByGen[[g]] = copulaPredictionT[begins[g]:ends[g],]
+  }
+  saveRDS(copulaPredictionTByGen,file.path(params$rds_objects.dir,"copulaPredictionTByGen.rds"))
+}
+
+
+```
+
+# `Running "Malawi Copula Back2Back Analysis.r" file second`
+
+This file should be run **after** the setup and data formatting steps from the main Malawi Copula workflow. It relies on objects and settings that were prepared earlier, so it is not meant to be run as a stand-alone script from the very beginning.
+
+In this file, we:
+
+-   load the saved model setup
+
+-   choose which simulation results to use
+
+-   read and clean the Lake Malawi data
+
+-   prepare the starting lake level
+
+-   simulate water levels forward through time
+
+-   compare simulated and observed lake levels in a final plot
+
+# Initial Setup
+
+## 1. Loading required packages and setup files
+
+The first step loads the libraries needed for this script. These packages help with date handling, plotting support, progress tracking, and reading saved settings. The script then defines the trial name, sets whether full sample data should be loaded, sets the working directory, and sources the setup script that restores previously prepared configuration and model objects.
+
+```{r }
+# Run this file second
+##################################################################################
+###****************************************************************************###
+##  Run Setup and Data Formatting sections of malawi Copula to get variables   ##
+###****************************************************************************###
+##################################################################################
+
+# Load packages used in this script
+# These support progress tracking, date handling, plotting tools,
+# JSON reading, and some object inspection utilities
+library(progress)
+library(lubridate)
+library(plyr)
+library(pals)
+library(scales)
+library(sloop)
+library(rjson)
+
+# Define which trial/output folder this script should use
+trial_name = "rvine_1yr_Malawi"
+
+# TRUE means we may load all L2SWBM sample data if needed for correlation matching
+load_jSample = TRUE
+
+# Set the main project working directory
+setwd("/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025")
+
+# Source the setup file so the script can reuse previously prepared parameters,
+# directories, and saved post-model objects
+source(file.path("code","Set_Config_And_Load_Post_Model_Data.R"))
+
+```
+
+# Selecting the Simulation Input
+
+## 1. Choosing which simulation object to use
+
+This section selects the simulation results that will be used in the water level calculations. The script allows either the standard back-to-back simulation output or the correlation-matched simulation output. In your code, `back2back <- FALSE`, so the script uses the correlation-matched simulation object.
+
+```{r }
+#############################################################################################################march 5
+# ==========================================
+# SELECT SIMULATION INPUTS (RDS OBJECTS)
+# ==========================================
+
+# Choose which simulation object to use
+# TRUE  -> standard back-to-back simulations
+# FALSE -> correlation-matched simulations
+back2back <- FALSE
+
+# Load the selected simulation object
+if (back2back) {
+  simList = readRDS(file.path(params$rds_objects.dir,"simList.rds"))
+} else {
+  simList = readRDS(file.path("output",trial_name,"rds_objects",
+                              "simListCorrSamplingjSample1970Validation.rds"))
+}
+```
+
+# Loading the L2SWBM Data
+
+## 1. Reading the Malawi CSV file
+
+The next step loads the main Lake Malawi L2SWBM dataset. The code points to the file location, skips the first 8 lines so the header is read correctly, and keeps only the first 50 columns. This is helpful because some later columns may contain notes or extra information that are not needed for this script.
+
+```{r }
+
+# ==========================================
+# LOAD THE L2SWBM DATA (CSV FILE)
+# ==========================================
+
+# Path to Lake Malawi dataset
+L2S_data_spreadsheet_file_path <- file.path(
+  "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/Malawi_Lake_Main(Spring 2025)/exercise/Data",
+  "L2SWBM_Malawi_data.csv"
+)
+
+# Read CSV
+# skip = 8 because the true variable names begin after the first 8 lines
+MalawiData <- read.csv(L2S_data_spreadsheet_file_path, skip = 8, stringsAsFactors = FALSE)
+
+# Keep only the first 50 columns
+# This removes far-right columns that may only contain notes or comments
+MalawiData = MalawiData[, 1:50]
+```
+
+# Cleaning and Preparing the Data
+
+## 1. Formatting the date column
+
+This step converts the `Date` column into a proper R date format. The code is flexible because it accepts more than one possible date format. This is important because all later steps depend on correctly matching dates.
+
+```{r }
+# ==========================================
+# CLEAN AND PREPARE THE DATA
+# ==========================================
+
+# Convert Date column to proper Date objects
+# This accepts either "YYYY-MM-DD" or "MM/DD/YYYY"
+MalawiData$Date <- as.Date(MalawiData$Date, tryFormats = c("%Y-%m-%d", "%m/%d/%Y"))
+
+```
+
+## 2. Interpolating missing Mangochi outflow values
+
+Here the script fills missing values in the Mangochi outflow series using linear interpolation. The dataset is first sorted by date, the outflow series is extracted, and missing values are filled using nearby observations. If there are not enough valid data points, the script stops.
+
+```{r }
+########################################################delte after############################
+
+# ==========================================================
+# INTERPOLATE MISSING Mangochi Outflow (LINEAR INTERPOLATION)
+# ==========================================================
+
+# Make sure the data is sorted by date before interpolation
+MalawiData <- MalawiData[order(MalawiData$Date), ]
+
+# Extract the historical Mangochi outflow series
+div_hist_safe <- MalawiData$outflow_Shire_Mangochi
+
+# Convert dates to numeric time index for interpolation
+time_index <- as.numeric(MalawiData$Date)
+
+# Only interpolate if there are at least 2 observed values
+if (sum(!is.na(div_hist_safe)) >= 2) {
+  div_hist_safe_interp <- approx(
+    x = time_index[!is.na(div_hist_safe)],
+    y = div_hist_safe[!is.na(div_hist_safe)],
+    xout = time_index,
+    method = "linear",
+    rule = 2   # extend endpoints using nearest value
+  )$y
+} else {
+  stop("Not enough non-NA Mangochi values to interpolate.")
+}
+
+# Replace original outflow column with the interpolated version
+MalawiData$outflow_Shire_Mangochi <- div_hist_safe_interp
+
+# Confirm that interpolation removed missing values
+cat("Remaining NA after interpolation:",
+    sum(is.na(MalawiData$outflow_Shire_Mangochi)), "\n")
+
+########################################delte after############################
+```
+
+## 3. Cleaning blanks and preparing observed lake level data
+
+The script now replaces blank cells with `NA`, converts the observed DWR lake level column to numeric values, replaces missing observed values with zero, and keeps only the `Date` and observed water level columns for the lake stage object.
+
+```{r }
+
+# Replace blank cells with NA so missing values are handled consistently
+MalawiData[MalawiData == ""] <- NA
+
+# Convert DWR water level column to numeric
+# This creates a numeric vector of observed lake levels
+waterStorage5 = as.numeric(MalawiData$DWR_water_level)
+
+# Replace missing DWR water levels with 0 to avoid NA-related errors later
+MalawiData$DWR_water_level <- ifelse(is.na(MalawiData$DWR_water_level), 0,
+                                     MalawiData$DWR_water_level)
+
+# Keep only the date and observed lake level columns
+malawilakestage <- MalawiData[, c("Date", "DWR_water_level")]
+
+# Display the first few rows to verify the structure
+head(malawilakestage)
+
+# ==========================================
+# INITIALIZE WATER BALANCE MATRICES
+# ==========================================
+
+# Make sure Date is still stored as a proper Date object
+malawilakestage$Date <- as.Date(malawilakestage$Date)
+
+# Stop if all dates failed to parse, because later time matching depends on this
+if (all(is.na(malawilakestage$Date))) {
+  stop("Date column is all NA. Check your date parsing format.")
+}
+```
+
+# Initializing the Water Level Simulation
+
+## 1. Setting the simulation start and initial lake level
+
+This section sets the simulation start year and tries to find the corresponding starting observed lake level. If the exact start date is missing, the script uses the nearest available date at or after the target date. This starting stage is then converted from millimeters to meters, because the simulation loop works in meters.
+
+```{r }
+
+#############################################################################################################march 5
+
+# simList = readRDS(file.path(params$rds_objects.dir,"simList.rds"))
+# I change sim_0 from 1956 to 1989 in rvine_Malawi.json
+
+# Set the simulation start year used in this run
+params$sim_0 = 1989
+
+# Try to locate the initial observed lake level for the simulation start date
+z_0 = malawilakestage$Stage[which(malawilakestage$Date == paste0(params$start_month,"/1/",params$sim_0))]
+
+########################################march 5 below
+# If the exact target date is not found, use the first available date on or after the target
+if (length(z_0) == 0) {
+  idx <- which(malawilakestage$Date >= as.Date("1956-10-01"))[1]
+  z_0 <- malawilakestage$DWR_water_level[idx]
+  cat("Using nearest date:", as.character(malawilakestage$Date[idx]),
+      "with value:", z_0, "\n")
+}
+#####################################march 5 above
+```
+
+## 2. Creating matrices to store simulation results
+
+After the starting water level is found, the code creates empty matrices to store simulated water level, storage, area, and outflow. The first row of the water level matrix is filled with the starting value so that all simulations begin from the same initial condition.
+
+```{r }
+# Convert starting lake level from millimeters to meters
+z_0 <- z_0 / 1000
+
+# Create matrices to store simulation results
+z <- matrix(nrow=(params$horizon)*12, ncol=params$gen)     ## water level
+V <- matrix(nrow=(params$horizon)*12, ncol=params$gen)     ## storage
+A <- matrix(nrow=(params$horizon)*12, ncol=params$gen)     ## area
+
+# Store modeled outflow values from the rating curve
+Q_mat <- matrix(NA, nrow = (params$horizon)*12, ncol = params$gen)
+
+# Set the starting lake level for all simulations
+z[1,] <- z_0
+
+```
+
+# Running the Water Level Calculation
+
+## 1. Creating the progress bar
+
+This part starts the simulation loop. A progress bar is created so the user can see the model moving forward through the monthly time steps.
+
+```{r }
+# Create a progress bar for the monthly water level calculation
+pb <- progress_bar$new(format = "  Water Levels Calculator [:bar] :percent (:current/:total)",total = nrow(z)-1)
+
+pb$tick(0)
+
+```
+
+## 2. Running the monthly water balance loop
+
+This is the core of the script. For each month, the code:
+
+-   determines the current date
+
+-   calculates the number of seconds in that month
+
+-   computes lake area from the current stage
+
+-   converts runoff/inflow from cubic meters per second into millimeters per month
+
+-   computes outflow from the rating curve and converts it into millimeters per month
+
+-   updates the lake level using the water balance equation
+
+    ```{r }
+    # The large commented-out block below shows earlier versions of the update logic
+    # and can be useful for tracking how the model equation evolved over time
+
+    # for (j in 1:(nrow(z)-1)){           ## Loop through rows (months)
+    #   V[j,] <- stage2stor(z[j,], SSAS=SSAS)  ## Calculate storage in ac-ft
+    #   A[j,] <- stage2area(z[j,], SSAS=SSAS)  ## Calculate area in ac
+    #   
+    #   #A[j,] <- 1 # Add Area od lake Malawi 296000000000
+    #   #A[j,] <- 296000000000 # Add Area od lake Malawi 296000000000 ####################################March 5th
+    #   
+    #   #z[j+1,] <- z[j,]+(simList[[1]][j,]/1000*A[j,])-(simList[[2]][j,]/1000*A[j,])+simList[[3]][j,]/1000*A[j,]+simList[[4]][j,]/1000
+    #   # Original Method
+    #   #z[j+1,] <- z[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]+simList[[4]][j,]
+    #   #V[j+1,] <- V[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]*A[j,]+simList[[4]][j,] ######### Addede march 5th
+    #   
+    #   #z[j+1,] <- z[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]*A[j,]+simList[[4]][j,]# 
+    #   
+    #   # if simList is mm/month
+    #   #z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + simList[[3]][j,] + simList[[4]][j,]) / 1000
+    #   z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + NR_mm + simList[[4]][j,] - div_mm_mat[j+1, ]) / 1000
+    # 
+    #   # Interpretation of terms:
+    #   # z[j+1,]        = next month's lake level
+    #   # z[j,]          = current month's lake level
+    #   # simList[[1]]   = precipitation
+    #   # simList[[2]]   = evaporation
+    #   # simList[[3]]   = runoff/inflow
+    #   # simList[[4]]   = model error / residual
+    #   # SSAS           = stage-storage-area relationship
+    #   
+    #   pb$tick()
+    # }
+
+    # Define the simulation calendar start date
+    start_date <- as.Date(sprintf("%04d-01-01", params$sim_0))
+
+    # Print dimensions for checking
+    cat("nrow(z) =", nrow(z), "\n")
+    print(sapply(simList, dim))
+
+    # Use a safe upper limit in case the simulation object is shorter than expected
+    max_j <- min(nrow(z) - 1, nrow(simList[[1]]))
+
+    for (j in 1:max_j) {
+      
+      # Current simulation date
+      cur_date <- start_date %m+% months(j - 1)
+      
+      # Number of seconds in this month
+      sec_in_month <- as.numeric(difftime(cur_date %m+% months(1), cur_date, units="secs"))
+      
+      # Compute lake area from current stage
+      # z is in meters and A is returned in m^2
+      A[j,] <- stage2area(z[j,], SSAS=SSAS)
+      
+      # Convert runoff/inflow from m^3/s into mm/month
+      NR_mm <- simList[[3]][j,] * sec_in_month / A[j,] * 1000
+      
+      # Compute outflow using the rating curve
+      # Then convert from m^3/s into mm/month
+      Q_m3s <- 30.285 * pmax(z[j,] - 470.8, 0)^(1.9145)
+      #Q_m3s <- 30.285 * pmax((z[j, ] / 1000) - 470.8, 0)^(1.9145)
+      div_mm <- Q_m3s * sec_in_month / A[j,] * 1000
+      
+      # Update lake level in meters
+      # Precipitation, evaporation, runoff, diversion, and error are combined
+      # as a monthly water balance
+      z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + NR_mm - div_mm + simList[[4]][j,] ) / 1000
+      
+      # Advance progress bar
+      pb$tick()
+    }
+    ```
+
+# Plotting the Water Level Result
+
+## 1. Converting the simulation output for plotting
+
+After the simulation is complete, the code converts lake levels from meters back into millimeters for plotting. It also computes the median simulated water level across all simulations.
+
+```{r }
+# --- PLOT (z is meters) ---
+
+# ----------------------------
+# PLOT: everything in mm
+# ----------------------------
+
+# Convert simulated lake levels from meters to millimeters for plotting
+z_plot_mm <- z * 1000
+
+# Compute the median simulated lake level across all simulations
+med_mm <- apply(z_plot_mm, 1, median, na.rm = TRUE)
+```
+
+## 2. Preparing observed water levels for comparison
+
+This step prepares the observed lake level data so it can be plotted alongside the simulations. The observed series is converted to numeric form and restricted to the same date range as the simulation.
+
+```{r }
+# Prepare the observed staff gauge / lake level record
+malawilakestage$Date <- as.Date(malawilakestage$Date, format = "%m/%d/%y")
+
+# Choose the available observed water level column
+wl_col <- if ("Stage" %in% names(malawilakestage)) "Stage" else "Stage..mm."
+
+# Use DWR water level as the observed series
+malawilakestage$obs_mm <- as.numeric(malawilakestage$DWR_water_level)
+
+# Create monthly date axis for the simulation
+start_date  <- as.Date(sprintf("%04d-%02d-01", params$sim_0, 1))
+date_series <- seq(start_date, by = "month", length.out = nrow(z_plot_mm))
+
+# Keep only observed data that overlaps with the simulation period
+obs_keep <- malawilakestage$Date >= min(date_series) & malawilakestage$Date <= max(date_series)
+obs_dates <- malawilakestage$Date[obs_keep]
+obs_vals  <- malawilakestage$obs_mm[obs_keep]
+```
+
+## 3. Setting the y-axis range and plot file
+
+Before plotting, the code calculates a safe y-axis range that includes both simulated and observed values. A small padding is added so the lines do not touch the edges of the plot.
+
+```{r }
+# Build a safe y-axis range so both simulated and observed lines are visible
+y_all <- c(as.vector(z_plot_mm[, 1:min(200, ncol(z_plot_mm))]), obs_vals)
+yl <- range(y_all, na.rm = TRUE)
+pad <- diff(yl) * 0.05
+yl <- c(yl[1] - pad, yl[2] + pad)
+
+# Define output file name for the plot
+plotname <- file.path(params$plot.dir, "B2B_WaterLevels.pdf")
+pdf(file = plotname, height = 6, width = 9, paper = "special")
+```
+
+\`\`\`
+
+## 4. Drawing the final figure
+
+The last step produces the figure. It shows:
+
+-   many simulated sample paths in light grey
+
+-   one highlighted sample in dark grey
+
+-   the median simulated series in red
+
+-   the observed lake level in black
+
+This helps students see both the range of modeled futures and how they compare with observations.
+
+```{r }
+# Start an empty plotting canvas
+plot(date_series, z_plot_mm[, 1], type = "n",
+     xlab = "", ylab = "", ylim = yl, axes = FALSE)
+
+# Add axis titles
+title(xlab = substitute(paste(bold("Year"))),
+      ylab = substitute(paste(bold("Water Level (mm)"))), line = 3)
+
+# Add x-axis tick marks and year labels
+axis.Date(1, at = seq(min(date_series), max(date_series), "years"), label = FALSE, tck = -0.025)
+axis.Date(1, at = date_series[seq(1, length(date_series), 60)],
+          label = year(date_series[seq(1, length(date_series), 60)]), tck = -0.04)
+
+# Add y-axis and plot box
+axis(2); box()
+
+# Choose one simulation to highlight
+highlight_sample <- 25
+
+# Plot many simulation paths as light grey spaghetti lines
+for (i in 1:min(200, ncol(z_plot_mm))) {
+  lines(date_series, z_plot_mm[, i], col = "lightgrey", lwd = 2)
+}
+
+# Highlight one selected simulation path
+lines(date_series,
+      z_plot_mm[, highlight_sample],
+      col = "darkgrey",
+      lwd = 4)
+
+# Add median simulated line
+lines(date_series, med_mm, col = 2, lwd = 3)
+
+# Add observed lake level line if enough observed points exist
+if (length(obs_dates) > 1) {
+  lines(obs_dates, obs_vals, col = "black", lwd = 3)
+}
+
+# Add legend
+legend("topleft",
+       legend = c("Copula samples",
+                  "Highlighted sample",
+                  "median simulated",
+                  "Observed"),
+       lty = c(1,1,1,1),
+       lwd = c(1,4,3,3),
+       col = c("lightgrey","darkgrey",2,"black"),
+       bty = "n",
+       cex = .9)
+
+# Close the PDF device
+dev.off()
+
+# Print the saved file location
+cat("Saved:", normalizePath(plotname), "\n")
+```
+
+# `Try_Copula_Final_F.Rmd`
+
+This structure has the following chunks, go ahead a run each:
+
+-   setup
+-   initialize
+-   simulate
+-   prepare plotting objects
+-   open output device
+-   draw plot
+-   save or show plot
+
+```{r , include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r setup-and-config, echo=FALSE}
+# Import libraries
+library(progress)   # Progress bar
+library(lubridate)  # Date functions
+library(data.table) # Used for fread
+library(pals)       # Color palette
+library(FAdist)     # Hydrology distributions
+library(dplyr)      # General functions
+library(digest)
+
+palette(alphabet())
+
+# Set configuration
+trial_name = "rvine_1yr_Malawi" 
+are_you_sure_you_understand_how_this_works = T
+back2back = T
+
+if (!back2back & !are_you_sure_you_understand_how_this_works) {
+  stop("Talk to Manish or Anna from SEAS-Hydro about this script")
+}
+
+# Load model setup and scenario files
+source(file.path("code","Set_Config_And_Load_Post_Model_Data.R"))
+source(file.path("code","scenarios","ForecastClimateModifications.R"))
+source(file.path("code","scenarios","Regular.R"))
+source(file.path("code","scenarios","Sloped.R"))
+
+# Load simulation object
+if (back2back) {
+  simList = readRDS(file.path(params$rds_objects.dir,"simList.rds"))
+  params$sim_0 = 1989
+} else {
+  simList = readRDS(file.path("output",trial_name,"rds_objects","simListCorrSamplingjSample1970Validation.rds"))
+  params$sim_0 = 1970
+}
+
+################## Diversions Details ############################
+
+run_div_sim = T
+apply_historical = TRUE
+div_scheme = regular_diversions
+
+```
+
+![Set up](Images/copula/setup.png)
+
+------------------------------------------------------------------------
+
+# 2. Initial water level setup
+
+This is already good, but keep it as one self-contained chunk.
+
+```{r initial-water-level}
+# -------------------------------
+# INITIAL WATER LEVEL SETUP
+# -------------------------------
+
+# Make sure stage dates are proper Date objects
+if (is.character(malawilakestage$Date)) {
+  malawilakestage$Date <- as.Date(malawilakestage$Date, format = "%m/%d/%y")
+}
+
+# Target start date for the simulation
+start_date <- as.Date(sprintf("%04d-%02d-01", params$sim_0, params$start_month))
+
+# Use exact match if available; otherwise nearest future date; otherwise closest overall
+idx <- which(malawilakestage$Date == start_date)
+
+if (length(idx) == 0) {
+  idx <- which(malawilakestage$Date >= start_date)[1]
+}
+
+if (length(idx) == 0 || is.na(idx)) {
+  idx <- which.min(abs(malawilakestage$Date - start_date))
+}
+
+z_0 <- malawilakestage$Stage[idx][1]
+
+cat("Start date:", as.character(start_date), "\n")
+cat("Stage date used:", as.character(malawilakestage$Date[idx][1]), "\n")
+cat("z_0:", z_0, "\n")
+
+if (!is.finite(z_0)) {
+  stop("z_0 is not finite. Check malawilakestage.")
+}
+
+# Keep lake level in mm
+z <- matrix(NA_real_, nrow = params$horizon * 12, ncol = params$gen)
+V <- matrix(NA_real_, nrow = params$horizon * 12, ncol = params$gen)
+A <- matrix(NA_real_, nrow = params$horizon * 12, ncol = params$gen)
+
+z[1, ] <- z_0
+
+cat("Finite values in z[1, ]:", sum(is.finite(z[1, ])), "\n")
+
+```
+
+![](Images/copula/initial.png)
+
+# 3. Progress bar and storage objects
+
+```{r progress-and-storage}
+# -------------------------------
+# PROGRESS BAR & STORAGE OBJECTS
+# -------------------------------
+
+pb <- progress_bar$new(
+  format = "  Water Levels Calculator [:bar] :percent (:current/:total)",
+  total  = ((params$horizon * 12) - 1)
+)
+pb$tick(0)
+
+# Store diversion information for later plotting
+historical_div <- c()
+scheme_div     <- c()
+applied_div    <- c()
+
+# Store modeled rating-curve outflow and diversion depth
+Q_mat      <- matrix(NA_real_, nrow = nrow(z), ncol = ncol(z))
+div_mm_mat <- matrix(NA_real_, nrow = nrow(z), ncol = ncol(z))
+
+
+
+```
+
+![](Images/copula/progress.png)
+
+# 4. Main forecast loop
+
+This is your core model section. Keep it together. You do not need to repeat date conversion or plot preparation in here.
+
+```{r main-forecast-loop}
+# -------------------------------
+# MAIN FORECAST LOOP
+# -------------------------------
+
+start_date <- as.Date(sprintf("%04d-%02d-01", params$sim_0, params$start_month))
+
+for (j in 1:((params$horizon * 12) - 1)) {   
+  
+  cur_date = start_date %m+% months(j - 1)
+
+  malawilakediversions <- as.numeric(MalawiData$outflow_Shire_Mangochi)
+  malawi_dates <- as.Date(MalawiData$Date)
+
+  historical_date <- as.Date("2008-01-01")
+  historical_idx  <- which(malawi_dates == historical_date)
+
+  historical_div_j <- NA_real_
+  scheme_div_j     <- NA_real_
+
+  if (length(historical_idx) > 0 &&
+      cur_date < malawi_dates[historical_idx] &&
+      apply_historical) {
+    
+    idx_cur_date <- which(malawi_dates == cur_date)
+    
+    if (length(idx_cur_date) > 0) {
+      div <- MalawiData$outflow_Shire_Mangochi[idx_cur_date[1]]
+      historical_div_j <- div
+    } else {
+      div <- NA_real_
+    }
+    
+  } else if (run_div_sim) {
+    
+    res  <- div_scheme$get_diversions(div_scheme, cur_date, z[j,], div_scheme$params)
+    div  <- res[["div"]]
+    div_scheme$params <- res[["params"]]
+    
+    scheme_div_j <- mean(div, na.rm = TRUE)
+  }
+
+  applied_div    <- c(applied_div, mean(div, na.rm = TRUE))
+  historical_div <- c(historical_div, historical_div_j)
+  scheme_div     <- c(scheme_div, scheme_div_j)
+
+  # Component samples for this month
+  precip = simList[[1]][j, ]
+  evap   = simList[[2]][j, ]
+  nr     = simList[[3]][j, ]
+  err    = simList[[4]][j, ]
+
+  # Month-specific CDF indexing
+  current_month = month(cur_date)
+  pnum   = (4 * (current_month - 1)) + 1
+  enum   = (4 * (current_month - 1)) + 2
+  rnum   = (4 * (current_month - 1)) + 3
+  errnum = (4 * (current_month - 1)) + 4
+
+  # Apply climate modifications
+  for (climate_mod in modifications) {
+    if (cur_date %in% climate_mod$dates & climate_mod$apply_mod) {
+
+      if (climate_mod$component == componentEnum()$evap) {
+        new_dist = climate_mod$affect(CDFs[[enum]])
+        convert_01_space = pnorm(evap, mean = CDFs[[enum]]$mean, sd = CDFs[[enum]]$std)
+        evap = qnorm(convert_01_space, mean = new_dist$mean, sd = new_dist$std)
+
+      } else if (climate_mod$component == componentEnum()$err) {
+        new_dist = climate_mod$affect(CDFs[[errnum]])
+        convert_01_space = pnorm(err, mean = CDFs[[errnum]]$mean, sd = CDFs[[errnum]]$std)
+        err = qnorm(convert_01_space, mean = new_dist$mean, sd = new_dist$std)
+
+      } else if (climate_mod$component == componentEnum()$precip) {
+        new_dist = climate_mod$affect(CDFs[[pnum]])
+        convert_01_space = pgamma3(
+          precip,
+          shape = CDFs[[pnum]]$shape,
+          scale = CDFs[[pnum]]$scale,
+          thres = CDFs[[pnum]]$thres
+        )
+        precip = qgamma3(
+          convert_01_space,
+          shape = new_dist$shape,
+          scale = new_dist$scale,
+          thres = new_dist$thres
+        )
+
+      } else if (climate_mod$component == componentEnum()$nr) {
+        new_dist = climate_mod$affect(CDFs[[rnum]])
+        convert_01_space = pshifted_lnorm(
+          nr,
+          meanlog = CDFs[[rnum]]$logmean,
+          sdlog   = CDFs[[rnum]]$logstd,
+          shift   = CDFs[[rnum]]$shift
+        )
+        nr = qshifted_lnorm(
+          convert_01_space,
+          meanlog = new_dist$logmean,
+          sdlog   = new_dist$logstd,
+          shift   = new_dist$shift
+        )
+      }
+    }
+  }
+
+  # Rating curve discharge (m^3/s)
+  Q_m3s <- 30.285 * pmax((z[j, ] / 1000) - 470.8, 0)^(1.9145)
+  Q_mat[j + 1, ] <- Q_m3s
+
+  # Convert discharge to mm/month
+  sec_in_month <- as.numeric(difftime(cur_date %m+% months(1), cur_date, units = "secs"))
+  A_const_m2   <- 29600 * 1e6
+
+  div_mm_mat[j + 1, ] <- Q_m3s * sec_in_month / A_const_m2 * 1000
+
+  # Update lake level in mm
+  z[j + 1, ] <- z[j, ] + precip - evap + nr + err - div_mm_mat[j + 1, ]
+
+  pb$tick()
+}
+
+applied_div    <- c(NA_real_, applied_div)
+historical_div <- c(NA_real_, historical_div)
+scheme_div     <- c(NA_real_, scheme_div)
+
+```
+
+------------------------------------------------------------------------
+
+# 5. Shared plotting data preparation
+
+This is where you remove a lot of repetition. Compute all shared objects once, then all plots can use them.
+
+```{r shared-plot-data}
+# -------------------------------
+# SHARED PLOTTING DATA
+# -------------------------------
+
+# Run description for file naming
+metadata          = paste0(div_scheme$write_metadata(), write_metadata_climatemod(modifications))
+unique_descriptor = digest(metadata, algo = "sha256")
+
+PLOT_DIR <- params$plot.dir
+dir.create(PLOT_DIR, recursive = TRUE, showWarnings = FALSE)
+
+# Rebuild start/end dates from current parameters
+start_date <- as.Date(sprintf("%04d-%02d-01", params$sim_0, params$start_month))
+end_date   <- start_date + months(params$horizon * 12 - 1)
+date_series <- seq(start_date, end_date, by = "month")
+
+# Median water level across simulations
+median_z <- apply(z, 1, median, na.rm = TRUE)
+
+# Make sure dates are Date class
+if (is.character(malawilakestage$Date)) {
+  malawilakestage$Date <- as.Date(malawilakestage$Date, format = "%m/%d/%y")
+}
+
+if (is.character(MalawiData$Date)) {
+  MalawiData$Date <- as.Date(MalawiData$Date, format = "%m/%d/%y")
+}
+
+# Align observed water level
+target_obs_start <- start_date
+start_index <- which(malawilakestage$Date == target_obs_start)
+
+if (length(start_index) == 0) {
+  start_index <- which(malawilakestage$Date >= target_obs_start)[1]
+}
+
+if (length(start_index) == 0 || is.na(start_index)) {
+  stop("No valid observed start date found in malawilakestage.")
+}
+
+end_index <- start_index + nrow(z) - 1
+
+if (end_index > nrow(malawilakestage)) {
+  end_index <- nrow(malawilakestage)
+}
+
+obs_wl    <- malawilakestage$Stage[start_index:end_index]
+obs_dates <- malawilakestage$Date[start_index:end_index]
+keep_obs  <- !is.na(obs_wl) & !is.na(obs_dates)
+
+# Outflow conversions
+A_const_m2 <- 29600 * 1e6
+sec_in_month_plot <- as.numeric(difftime(date_series %m+% months(1), date_series, units = "secs"))
+
+outflow_historical <- (historical_div / 1000) * A_const_m2 / sec_in_month_plot
+outflow_scheme     <- (scheme_div / 1000) * A_const_m2 / sec_in_month_plot
+outflow_applied    <- (applied_div / 1000) * A_const_m2 / sec_in_month_plot
+
+idx_match <- match(date_series, MalawiData$Date)
+outflow_interp_mm <- rep(NA_real_, length(date_series))
+outflow_interp_mm[!is.na(idx_match)] <- MalawiData$outflow_Shire_Mangochi[idx_match[!is.na(idx_match)]]
+outflow_interp <- (outflow_interp_mm / 1000) * A_const_m2 / sec_in_month_plot
+
+cutoff_date <- as.Date("2008-12-01")
+outflow_interp[date_series > cutoff_date] <- NA
+
+# Highlighted forecast samples
+outflow_forecast_595 <- Q_mat[, 595]
+outflow_forecast_551 <- Q_mat[, 551]
+
+# Plot title text
+length_window_inyears   <- params$window_length / 12
+length_matching_inyears <- params$matching_window / 12
+
+shorthand_config_descrip <- paste0(
+  length_window_inyears, "(",
+  length_matching_inyears, "|",
+  length_window_inyears - length_matching_inyears, ")"
+)
+
+```
+
+------------------------------------------------------------------------
+
+# 6. Output device helper
+
+This is the part that gives you **screen, PNG, or PDF anytime**.
+
+```{r plot-device-helper}
+# -------------------------------
+# PLOT DEVICE HELPER
+# -------------------------------
+
+open_plot_device <- function(plot_type = c("screen", "png", "pdf"),
+                             plot_file = NULL,
+                             width = 10,
+                             height = 8,
+                             res = 300) {
+  
+  plot_type <- match.arg(plot_type)
+  
+  if (plot_type == "screen") {
+    dev.new(width = width, height = height)
+  }
+  
+  if (plot_type == "png") {
+    if (is.null(plot_file)) stop("plot_file must be provided for PNG output.")
+    png(filename = plot_file, width = width, height = height, units = "in", res = res)
+  }
+  
+  if (plot_type == "pdf") {
+    if (is.null(plot_file)) stop("plot_file must be provided for PDF output.")
+    pdf(file = plot_file, width = width, height = height, paper = "special")
+  }
+}
+
+close_plot_device <- function(plot_type = c("screen", "png", "pdf")) {
+  plot_type <- match.arg(plot_type)
+  if (plot_type %in% c("png", "pdf")) {
+    dev.off()
+  }
+}
+
+```
+
+------------------------------------------------------------------------
+
+# 7. Shared base water-level plot
+
+This is the main plotting skeleton reused by all plot versions.
+
+```{r plot-base-function}
+# -------------------------------
+# BASE WATER LEVEL PLOT
+# -------------------------------
+
+draw_water_level_base <- function(show_samples = TRUE,
+                                  show_median = FALSE,
+                                  highlight_sample = NULL,
+                                  main_title = paste0("CopSim with Climate Modifications and Observed Diversions ",
+                                                      shorthand_config_descrip)) {
+  
+  par(mar = c(4, 4, 4, 4), oma = c(0, 0, 0, 2))
+  
+  plot(date_series,
+       rep(1, length(date_series)),
+       type = "n",
+       ylim = c(460000, 485000),
+       xlab = "",
+       ylab = "",
+       axes = FALSE)
+  
+  title(xlab = substitute(paste(bold("Year"))),
+        ylab = substitute(paste(bold("Water Level (mm)"))),
+        line = 2)
+  
+  if (show_samples) {
+    for (i in 1:min(1000, ncol(z))) {
+      lines(date_series, z[, i], col = "lightgrey", lwd = 3)
+    }
+  }
+  
+  if (!is.null(highlight_sample)) {
+    lines(date_series, z[, highlight_sample], col = "magenta4", lwd = 4)
+  }
+  
+  if (show_median) {
+    lines(date_series, median_z, col = "red", lwd = 3)
+  }
+  
+  lines(obs_dates[keep_obs], obs_wl[keep_obs], col = "black", lwd = 3)
+  
+  axis.Date(1, at = seq(start_date, end_date, by = "years"), label = FALSE, tck = -0.025)
+  axis.Date(
+    1,
+    at = seq(start_date, end_date, by = "months")[seq(1, length(seq(start_date, end_date, by = "months")), 60)],
+    label = year(seq(start_date, end_date, by = "months")[seq(1, length(seq(start_date, end_date, by = "months")), 60)]),
+    tck = -0.04
+  )
+  
+  axis(2)
+  box()
+  title(main = main_title)
+}
+```
+
+------------------------------------------------------------------------
+
+# 8. Plot with outflow panel
+
+```{r plot-outflow-helper}
+# -------------------------------
+# OUTFLOW OVERLAY
+# -------------------------------
+
+add_outflow_panel <- function(show_historical = TRUE,
+                              show_forecast_595 = FALSE,
+                              show_forecast_551 = FALSE,
+                              ymax_out = 5000) {
+  
+  par(new = TRUE)
+  
+  y_ticks_out <- seq(0, ymax_out, by = 500)
+  
+  plot(date_series, outflow_historical,
+       type = "l",
+       col = "darkgreen", lwd = 3,
+       axes = FALSE, xlab = "", ylab = "",
+       ylim = c(0, ymax_out))
+  
+  if (show_forecast_595) {
+    lines(date_series, outflow_forecast_595, col = "magenta", lwd = 3)
+  }
+  
+  if (show_forecast_551) {
+    lines(date_series, outflow_forecast_551, col = "cyan4", lwd = 3)
+  }
+  
+  axis(4, at = y_ticks_out, labels = y_ticks_out, las = 2)
+  mtext("Outflow (m^3/s)", side = 4, line = 3)
+}
+```
+
+#1. Helper function \# Put this once before your plotting chunks:
+
+```{r }
+# ---------------------------------
+# SAVE SAME PLOT AS PNG AND PDF
+# ---------------------------------
+save_plot_both <- function(png_file,
+                           pdf_file,
+                           plot_code,
+                           width = 10,
+                           height = 8,
+                           res = 300) {
+  
+  # Save PNG
+  png(filename = png_file, width = width, height = height, units = "in", res = res)
+  plot_code()
+  dev.off()
+  cat("Saved PNG:", png_file, "\n")
+  
+  # Save PDF
+  pdf(file = pdf_file, width = width, height = height, paper = "special")
+  plot_code()
+  dev.off()
+  cat("Saved PDF:", pdf_file, "\n")
+}
+```
+
+# 2. Chunk 1 — samples only
+
+```{r }
+# ---------------------------------
+# PLOT 1: OBSERVED + ALL SAMPLES
+# ---------------------------------
+
+png_samples <- file.path(PLOT_DIR, "xCopula_levels_observed_and_samples_only.png")
+pdf_samples <- file.path(PLOT_DIR, "xCopula_levels_observed_and_samples_only.pdf")
+
+save_plot_both(
+  png_file = png_samples,
+  pdf_file = pdf_samples,
+  plot_code = function() {
+    
+    draw_water_level_base(
+      show_samples = TRUE,
+      show_median = FALSE,
+      highlight_sample = NULL
+    )
+    
+    legend("topleft",
+           legend = c("Observed DWR water level", "Simulation samples"),
+           lty = c(1, 1),
+           lwd = c(3, 3),
+           col = c("black", "lightgrey"),
+           bty = "n",
+           cex = 0.9)
+  }
+)
+```
+
+![this is png image](Images/copula/sample_only.png)
+
+![](Images/copula/xCopula_levels_observed_and_samples_only.png)
+
+# 3. Chunk 2 — highlighted sample
+
+You can use this for either high sample 595 or low sample 551.
+
+# Option A: high sample 595
+
+```{r }
+# ---------------------------------
+# PLOT 2: OBSERVED + HIGH SAMPLE 595
+# ---------------------------------
+
+png_high <- file.path(PLOT_DIR, "xCopula_levels_observed_high_sample_595.png")
+pdf_high <- file.path(PLOT_DIR, "xCopula_levels_observed_high_sample_595.pdf")
+
+save_plot_both(
+  png_file = png_high,
+  pdf_file = pdf_high,
+  plot_code = function() {
+    
+    draw_water_level_base(
+      show_samples = TRUE,
+      show_median = FALSE,
+      highlight_sample = 595
+    )
+    
+    add_outflow_panel(
+      show_historical = TRUE,
+      show_forecast_595 = TRUE,
+      show_forecast_551 = FALSE,
+      ymax_out = 5000
+    )
+    
+    legend("topleft",
+           legend = c("Observed DWR water level",
+                      "Simulation samples",
+                      "High simulated sample 595",
+                      "Historical Mangochi Outflow",
+                      "Forecasted Outflow 595"),
+           lty = c(1, 1, 1, 1, 1),
+           lwd = c(3, 3, 4, 3, 3),
+           col = c("black", "lightgrey", "magenta4", "darkgreen", "magenta"),
+           bty = "n",
+           cex = 0.9)
+  }
+)
+
+```
+
+![High sample png](Images/copula/high_sample.png)
+
+![Observed vs high simulation sample 595](Images/copula/xCopula_levels_observed_high_sample_595.png)
+
+# Option B: low sample 551
+
+If you want the second chunk to be the low sample instead, use this:
+
+```{r }
+# ---------------------------------
+# PLOT 2: OBSERVED + LOW SAMPLE 551
+# ---------------------------------
+
+png_low <- file.path(PLOT_DIR, "xCopula_levels_observed_low_sample_551.png")
+pdf_low <- file.path(PLOT_DIR, "xCopula_levels_observed_low_sample_551.pdf")
+
+save_plot_both(
+  png_file = png_low,
+  pdf_file = pdf_low,
+  plot_code = function() {
+    
+    draw_water_level_base(
+      show_samples = TRUE,
+      show_median = FALSE,
+      highlight_sample = 551
+    )
+    
+    add_outflow_panel(
+      show_historical = TRUE,
+      show_forecast_595 = FALSE,
+      show_forecast_551 = TRUE,
+      ymax_out = 5000
+    )
+    
+    legend("topleft",
+           legend = c("Observed DWR water level",
+                      "Simulation samples",
+                      "Low simulated sample 551",
+                      "Historical Mangochi Outflow",
+                      "Forecasted Outflow 551"),
+           lty = c(1, 1, 1, 1, 1),
+           lwd = c(3, 3, 4, 3, 3),
+           col = c("black", "lightgrey", "magenta4", "darkgreen", "cyan4"),
+           bty = "n",
+           cex = 0.9)
+  }
+)
+
+```
+
+![Low sample](Images/copula/low_sample.png)
+
+![Observed vs low simulation sample 551](Images/copula/xCopula_levels_observed_low_sample_551.png)
+
+# 4. Chunk 3 — Observed all samples and median only
+
+```{r }
+# ---------------------------------
+# PLOT: OBSERVED + ALL SAMPLES + MEDIAN
+# ---------------------------------
+
+png_all <- file.path(PLOT_DIR, "xCopula_levels_observed_samples_and_median.png")
+pdf_all <- file.path(PLOT_DIR, "xCopula_levels_observed_samples_and_median.pdf")
+
+save_plot_both(
+  png_file = png_all,
+  pdf_file = pdf_all,
+  plot_code = function() {
+    
+    draw_water_level_base(
+      show_samples = TRUE,   # show all simulations (grey lines)
+      show_median = TRUE,    # show median (red line)
+      highlight_sample = NULL
+    )
+    
+    legend("topleft",
+           legend = c("Observed DWR water level",
+                      "Simulation samples",
+                      "Median simulated"),
+           lty = c(1, 1, 1),
+           lwd = c(3, 3, 3),
+           col = c("black", "lightgrey", "red"),
+           bty = "n",
+           cex = 0.9)
+  }
+)
+```
+
+![Sample median](Images/copula/sample_median.png)
+
+![Observed vs simulation samples and median](Images/copula/xCopula_levels_observed_samples_and_median.png)
+
+# `Malawi_Copula_Correlation_Validation_Final_F.Rmd`
+
+Malawi_Copula_Correlation_Validation_Final_F.Rmd
+
+# 1. Setup chunk
+
+```{r , include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r }
+
+library(progress)
+library(lubridate)
+library(pals)
+library(data.table)
+library(base)
+
+palette(alphabet())
+
+setwd("~/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025")
+trial_name <- "rvine_1yr_Malawi"
+source(file.path("code", "Set_Config_And_Load_Post_Model_Data.R"))
+
+month_names <- c("Jan","Feb","Mar","Apr","May","Jun",
+                 "Jul","Aug","Sep","Oct","Nov","Dec")
+
+month_labels <- c("January","February","March","April","May","June",
+                  "July","August","September","October","November","December")
+
+
+```
+
+------------------------------------------------------------------------
+
+# 2. Save both PDF and PNG helper
+
+```{r }
+save_plot_both <- function(pdf_file, png_file, width, height, plot_code, res = 300) {
+  
+  pdf(file = pdf_file, width = width, height = height, paper = "special")
+  plot_code()
+  dev.off()
+  cat("Saved PDF:", pdf_file, "\n")
+  
+  png(filename = png_file, width = width, height = height, units = "in", res = res)
+  plot_code()
+  dev.off()
+  cat("Saved PNG:", png_file, "\n")
+}
+
+```
+
+------------------------------------------------------------------------
+
+# 3. Helper for one 12-panel page
+
+This replaces all three of your repeated monthly-comparison chunks.
+
+```{r}
+draw_monthly_comparison_page <- function(x_suffix, y_suffix, x_axis_label, y_axis_label) {
+  
+  page_left   <- 0.04
+  page_right  <- 0.98
+  page_bottom <- 0.04
+  page_top    <- 0.98
+  
+  n_rows <- 4
+  n_cols <- 3
+  
+  panel_w <- (page_right - page_left) / n_cols
+  panel_h <- (page_top - page_bottom) / n_rows
+  
+  for (k in 1:12) {
+    
+    current_month <- month_names[k]
+    current_month_label <- month_labels[k]
+    
+    first_col_name <- grep(
+      paste0("^", current_month, "\\..*\\.F\\.", y_suffix, "$"),
+      colnames(PERErryear), value = TRUE
+    )[1]
+    
+    second_col_name <- grep(
+      paste0("^", current_month, "\\..*\\.F\\.", x_suffix, "$"),
+      colnames(PERErryear), value = TRUE
+    )[1]
+    
+    row_id <- ceiling(k / n_cols)
+    col_id <- k - (row_id - 1) * n_cols
+    
+    outer_x1 <- page_left + (col_id - 1) * panel_w
+    outer_x2 <- page_left + col_id * panel_w
+    outer_y2 <- page_top - (row_id - 1) * panel_h
+    outer_y1 <- page_top - row_id * panel_h
+    
+    if (is.na(first_col_name) || is.na(second_col_name)) {
+      par(fig = c(outer_x1, outer_x2, outer_y1, outer_y2),
+          mar = c(0,0,0,0), new = (k > 1))
+      plot.new()
+      text(0.5, 0.5, paste(current_month_label, "\ncolumns not found"), cex = 1)
+      next
+    }
+    
+    comparison_x_col_number <- which(colnames(PERErryear) == first_col_name)
+    comparison_y_col_number <- which(colnames(PERErryear) == second_col_name)
+    
+    copula_sample_indexes <- sample(1:nrow(copulaPredictionT), nrow(PERErryear))
+    
+    x1 <- PERErryear[, comparison_y_col_number]
+    y1 <- PERErryear[, comparison_x_col_number]
+    x2 <- copulaPredictionT[copula_sample_indexes, comparison_y_col_number]
+    y2 <- copulaPredictionT[copula_sample_indexes, comparison_x_col_number]
+    
+    keep1 <- is.finite(x1) & is.finite(y1)
+    x1 <- x1[keep1]
+    y1 <- y1[keep1]
+    
+    keep2 <- is.finite(x2) & is.finite(y2)
+    x2 <- x2[keep2]
+    y2 <- y2[keep2]
+    
+    nbins <- 10
+    x_breaks <- pretty(range(c(x1, x2), na.rm = TRUE), n = nbins)
+    y_breaks <- pretty(range(c(y1, y2), na.rm = TRUE), n = nbins)
+    
+    x1hist <- hist(x1, breaks = x_breaks, plot = FALSE)
+    x2hist <- hist(x2, breaks = x_breaks, plot = FALSE)
+    y1hist <- hist(y1, breaks = y_breaks, plot = FALSE)
+    y2hist <- hist(y2, breaks = y_breaks, plot = FALSE)
+    
+    topx <- max(c(x1hist$counts, x2hist$counts), na.rm = TRUE)
+    topy <- max(c(y1hist$counts, y2hist$counts), na.rm = TRUE)
+    
+    inner_w_main <- 0.80
+    inner_h_main <- 0.80
+    
+    main_x1  <- outer_x1
+    main_x2  <- outer_x1 + panel_w * inner_w_main
+    main_y1  <- outer_y1
+    main_y2  <- outer_y1 + panel_h * inner_h_main
+    
+    top_x1   <- outer_x1
+    top_x2   <- outer_x1 + panel_w * inner_w_main
+    top_y1   <- outer_y1 + panel_h * inner_h_main
+    top_y2   <- outer_y2
+    
+    right_x1 <- outer_x1 + panel_w * inner_w_main
+    right_x2 <- outer_x2
+    right_y1 <- outer_y1
+    right_y2 <- outer_y1 + panel_h * inner_h_main
+    
+    par(fig = c(main_x1, main_x2, main_y1, main_y2),
+        mar = c(2.5, 2.5, 1.5, 0.5),
+        new = (k > 1))
+    
+    plot(x1, y1, pch = 19, col = "gray", cex = 0.5,
+         xlab = "", ylab = "", main = "",
+         cex.lab = 0.7, cex.axis = 0.6)
+    
+    points(x2, y2, pch = 19, col = rgb(1, 0.4, 0.4, 0.5), cex = 0.5)
+    
+    mtext(current_month_label, side = 3, line = 0.2, cex = 0.8)
+    mtext(x_axis_label, side = 1, line = 1.5, cex = 0.7)
+    mtext(y_axis_label, side = 2, line = 1.8, cex = 0.7)
+    
+    legend("topleft",
+           legend = c("L2SWBM", "Copula"),
+           pch = 19,
+           col = c("gray", "red"),
+           bty = "n", cex = 0.55, text.font = 1)
+    
+    par(fig = c(top_x1, top_x2, top_y1, top_y2),
+        mar = c(0.2, 2.5, 0.2, 0.5),
+        new = TRUE)
+    
+    mids_x <- x1hist$mids
+    bar_width_x <- diff(x1hist$breaks)
+    
+    plot(range(x_breaks), c(0, topx), type = "n",
+         axes = FALSE, xlab = "", ylab = "")
+    
+    rect(mids_x - bar_width_x / 2, 0,
+         mids_x + bar_width_x / 2, x1hist$counts,
+         col = "gray", border = NA)
+    
+    rect(x2hist$mids - diff(x2hist$breaks) / 2, 0,
+         x2hist$mids + diff(x2hist$breaks) / 2, x2hist$counts,
+         col = rgb(1, 0.4, 0.4, 0.5), border = NA)
+    
+    par(fig = c(right_x1, right_x2, right_y1, right_y2),
+        mar = c(2.5, 0.2, 1.5, 0.2),
+        new = TRUE)
+    
+    plot(c(0, topy), range(y_breaks), type = "n",
+         axes = FALSE, xlab = "", ylab = "")
+    
+    rect(0, y1hist$mids - diff(y1hist$breaks) / 2,
+         y1hist$counts, y1hist$mids + diff(y1hist$breaks) / 2,
+         col = "gray", border = NA)
+    
+    rect(0, y2hist$mids - diff(y2hist$breaks) / 2,
+         y2hist$counts, y2hist$mids + diff(y2hist$breaks) / 2,
+         col = rgb(1, 0.4, 0.4, 0.5), border = NA)
+  }
+}
+```
+
+------------------------------------------------------------------------
+
+# 4. Save the three monthly pages as both PDF and PNG
+
+```{r}
+# pdf_file <- file.path(params$plot.dir, "CorVal_Monthly_Runoff_vs_Precipitation_1Page.pdf")
+# png_file <- file.path(params$plot.dir, "CorVal_Monthly_Runoff_vs_Precipitation_1Page.png")
+
+pdf_file <- file.path(
+  "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025/output/rvine_1yr_Malawi/plots",
+  "CorVal_Monthly_Runoff_vs_Precipitation_1Page.pdf"
+)
+
+png_file <- file.path(
+  "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025/output/rvine_1yr_Malawi/plots",
+  "CorVal_Monthly_Runoff_vs_Precipitation_1Page.png"
+)
+
+save_plot_both(
+  pdf_file = pdf_file,
+  png_file = png_file,
+  width = 16,
+  height = 20,
+  plot_code = function() {
+    draw_monthly_comparison_page(
+      x_suffix = "P",
+      y_suffix = "R",
+      x_axis_label = "Precip",
+      y_axis_label = "Runoff"
+    )
+  }
+)
+```
+
+## Copula Validation Results
+
+### Runoff vs Precipitation
+
+![](Images/copula/CorVal_Monthly_Runoff_vs_Precipitation_1Page.png){fig-align="center" width="100%"}
+
+```{r}
+# pdf_file <- file.path(params$plot.dir, "CorVal_Monthly_Runoff_vs_Evaporation_1Page.pdf")
+# png_file <- file.path(params$plot.dir, "CorVal_Monthly_Runoff_vs_Evaporation_1Page.png")
+
+pdf_file <- file.path(
+  "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025/output/rvine_1yr_Malawi/plots",
+  "CorVal_Monthly_Runoff_vs_Evaporation_1Page.pdf"
+)
+
+png_file <- file.path(
+  "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025/output/rvine_1yr_Malawi/plots",
+  "CorVal_Monthly_Runoff_vs_Evaporation_1Page.png"
+)
+
+
+save_plot_both(
+  pdf_file = pdf_file,
+  png_file = png_file,
+  width = 16,
+  height = 20,
+  plot_code = function() {
+    draw_monthly_comparison_page(
+      x_suffix = "E",
+      y_suffix = "R",
+      x_axis_label = "Evap",
+      y_axis_label = "Runoff"
+    )
+  }
+)
+```
+
+## Copula Validation Results
+
+### Runoff vs Evaporation
+
+![](Images/copula/CorVal_Monthly_Runoff_vs_Evaporation_1Page.png){fig-align="center" width="100%"}
+
+```{r}
+# pdf_file <- file.path(params$plot.dir, "CorVal_Monthly_Precipitation_vs_Evaporation_1Page.pdf")
+# png_file <- file.path(params$plot.dir, "CorVal_Monthly_Precipitation_vs_Evaporation_1Page.png")
+
+pdf_file <- file.path(
+  "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025/output/rvine_1yr_Malawi/plots",
+  "CorVal_Monthly_Precipitation_vs_Evaporation_1Page.pdf"
+)
+
+png_file <- file.path(
+  "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/MalawiCopula2025/output/rvine_1yr_Malawi/plots",
+  "CorVal_Monthly_Precipitation_vs_Evaporation_1Page.png"
+)
+
+
+save_plot_both(
+  pdf_file = pdf_file,
+  png_file = png_file,
+  width = 16,
+  height = 20,
+  plot_code = function() {
+    draw_monthly_comparison_page(
+      x_suffix = "E",
+      y_suffix = "P",
+      x_axis_label = "Evap",
+      y_axis_label = "Precip"
+    )
+  }
+)
+```
+
+## Copula Validation Results
+
+### Precipitation vs Evaporation
+
+![](Images/copula/CorVal_Monthly_Precipitation_vs_Evaporation_1Page.png){fig-align="center" width="100%"}
+
+1.  `MalawiCopula.R`)
+2.  `MalawiCopula.R`)
+3.  `MalawiCopula.R`)
+4.  `MalawiCopula.R`)

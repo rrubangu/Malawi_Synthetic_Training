@@ -1,0 +1,38 @@
+---
+title: "2.1.2 copula development"
+execute:
+  eval: false
+editor: visual
+editor_options: 
+  chunk_output_type: inline
+---
+
+# Next Steps
+
+At this point, you should have already completed the installation of the following tools (see Section 2.1.1 if not):
+
+1.  R
+2.  RTools (for Windows only)
+3.  RStudio
+
+------------------------------------------------------------------------
+
+## Required Packages
+
+The main Copula workflow uses these packages to read and reshape data, handle dates, fit distributions, sample from vine Copula objects, and transform simulated values back to physical units.
+
+The library `brms` is loaded only for the `qshifted_lnorm()` function.
+
+```{r}
+library(data.table)
+library(stats)
+library(dplyr)
+library(tidyr)
+library(zoo)
+library(FAdist)
+library(progress)
+library(lubridate)
+library(rjson)
+library(rvinecopulib)
+library(brms, include.only = c("qshifted_lnorm"))
+```

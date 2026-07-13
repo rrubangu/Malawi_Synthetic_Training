@@ -1,0 +1,75 @@
+/* -------------------------------------------------
+   Default SCSS / CSS styling section
+   This file customizes the appearance of the
+   Table of Contents (TOC) and sidebar navigation
+   in the Quarto HTML website.
+-------------------------------------------------- */
+
+/* Style the Table of Contents container */
+#TOC {
+  background-color: #eef5f9;   /* Light blue background behind the TOC */
+  border: 2px solid #2c7fb8;   /* Blue border around the TOC box */
+  border-radius: 10px;         /* Rounded corners for a softer look */
+  padding: 12px;               /* Space inside the TOC box around text */
+  position: sticky;            /* Keep Table of Contents visible while scrolling */
+  top: 20px;
+}
+
+/* Style the TOC title (usually "Contents") */
+#TOC .toc-title {
+  color: #145a86;              /* Dark blue color for the title */
+  font-weight: bold;           /* Make the title text bold */
+}
+
+/* Style section headings */
+h2 {
+  border-bottom: 2px solid #2c7fb8;
+  padding-bottom: 4px;
+  margin-top: 30px;
+}
+
+h3 {
+  color: #145a86;
+}
+
+/* Style all links inside the TOC */
+#TOC a {
+  color: #1d4e89;              /* Dark blue color for section links */
+}
+
+/* Change link color when the mouse hovers over them */
+#TOC a:hover {
+  color: #c0392b;              /* Red color when hovering over links */
+}
+
+/* Style the sidebar navigation panel */
+.sidebar-navigation {
+  background-color: #f8fbfd;   /* Very light background for sidebar */
+}
+
+/* Style links inside the sidebar navigation */
+.sidebar-navigation a {
+  color: #145a86;              /* Dark blue color for sidebar links */
+}
+
+/* Change sidebar link color when hovering */
+.sidebar-navigation a:hover {
+  color: #c0392b;              /* Red highlight when hovering over sidebar links */
+}
+
+/* Change sidebar link color when hovering */
+.sidebar-navigation a:hover {
+  color: #c0392b;              /* Red highlight when hovering over links */
+}
+
+/* Improve code block appearance */
+pre code {
+  background-color: #f4f6f8;
+  border-radius: 6px;
+  padding: 10px;
+  font-size: 0.95em;
+}
+
+/* -------------------------------------------------
+   End of custom styling
+-------------------------------------------------- */

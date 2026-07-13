@@ -1,0 +1,105 @@
+---
+title: "2.1.1 copula_introd"
+date: today
+author: "Rachel Rubanguka Hoops"
+format: 
+  html
+execute:
+  enabled: false
+editor: visual
+---
+
+# Welcome
+
+Welcome to the Lake Malawi Copula-Based Forecasting Model documentation. This guide introduces the model, explains its purpose, and provides step-by-step instructions for setting up, running, and understanding the forecasting system.
+
+------------------------------------------------------------------------
+
+## What is the Copula Forecasting Model?
+
+The Copula Forecasting Model (CFM) is a statistical model used to simulate and forecast future Lake Malawi water levels. It builds on the probabilistic foundation of the Large Lake Statistical Water Balance Model (L2SWBM).
+
+The model uses a multivariate stochastic approach, meaning it preserves the relationships between key water balance components such as precipitation, evaporation, and runoff. By learning these relationships from historical data, the model can generate a wide range of possible future scenarios.
+
+------------------------------------------------------------------------
+
+## Why use this approach?
+
+Traditional forecasting methods often rely on historical hydroclimate sequences. While these methods are reliable, they have limitations:
+
+-   They are restricted to the length of available historical data\
+-   They cannot simulate conditions beyond what has already been observed
+
+Simple random sampling removes these limitations but can produce unrealistic results.
+
+The Copula-based approach provides a balance by:
+
+-   Learning from historical data\
+-   Preserving relationships between variables\
+-   Allowing simulation of a broader range of future conditions
+
+------------------------------------------------------------------------
+
+## Key Benefits
+
+-   Preserves correlations between water balance components\
+-   Enables large-scale simulation of future scenarios\
+-   Allows flexibility for climate change and policy scenarios\
+-   Produces physically realistic forecasts
+
+------------------------------------------------------------------------
+
+## What this documentation covers
+
+This documentation explains how the forecasting model works and how to install, run, and analyze it. It is designed to support both technical and non-technical users.
+
+------------------------------------------------------------------------
+
+## Contents
+
+### Setup: Development Environment
+
+-   Quick Start\
+-   Step-by-Step Guide
+
+### Setup: Installing Model Code
+
+-   Step-by-Step Guide
+
+### Model Structure
+
+-   Model Files Overview\
+-   Data\
+-   Parameters and Outputs\
+-   Code\
+-   Documentation
+
+### How the Model Works
+
+-   Copula Concept\
+-   Marginal Distributions\
+-   Understanding Model Assumptions\
+-   Copula Structure\
+-   Sampling Process\
+-   Generating Long-Term Forecasts
+
+### Running the Model
+
+-   Initial Setup\
+-   Configuration\
+-   Data Preparation\
+-   Running the Model\
+-   Post-Processing Results
+
+### Example Workflows
+
+-   First Forecast Simulation\
+-   Back-to-Back Forecast Analysis\
+-   Climate Scenario Forecasting\
+-   Diversion Scenario Forecasting
+
+------------------------------------------------------------------------
+
+## Final Notes
+
+This documentation provides a complete guide to using the Lake Malawi forecasting system. By following these steps, users can generate and analyze future water level scenarios to support planning and decision-making.

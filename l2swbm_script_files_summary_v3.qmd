@@ -1,0 +1,130 @@
+---
+title: "1.2.5 L2SWBM Script Files – Summary"
+execute:
+  eval: false
+editor: visual
+editor_options:
+  chunk_output_type: inline
+---
+
+## L2SWBM Project Tree Structure
+
+This Tree is showing how the files connect to each other.
+
+``` text
+Malawi Project
+│
+├── Malawi_L2SWBM.Rproj
+│
+├── Config
+│   └── workflow_config.json
+│
+├── Code
+│   │
+│   ├── Malawi_Model.bug.R
+│   │   └── Main JAGS model file
+│   │
+│   ├── 01_Malawi_main_L2SWBM.Rmd
+│   │   ├── Loads:
+│   │   │   ├── Data/L2SWBM_Malawi_data_synthetic.xlsx
+│   │   │   ├── Data/L2SWBM_Malawi_data_FINAL.xlsx
+│   │   │   ├── Data/L2SWBM_Malawi_data_FINAL.csv
+│   │   │   └── Code/Malawi_Model.bug.R
+│   │   └── Outputs:
+│   │       ├── Config/workflow_config.json
+│   │       └── Malawi_Results_Outputs/Malawi_rds_csv_objects/
+│   │           ├── Malawi_L2SWBM_<data_mode>_<run_id>.RData
+│   │           ├── jSum.rds
+│   │           ├── jSum.csv
+│   │           ├── jSample_Joker.rds
+│   │           └── jSample_Joker.csv
+│   │
+│   ├── 02_Components_L2SWBM.Rmd
+│   │   ├── Loads:
+│   │   │   ├── Config/workflow_config.json
+│   │   │   └── Malawi_Results_Outputs/Malawi_rds_csv_objects/
+│   │   │       └── Malawi_L2SWBM_<data_mode>_<run_id>.RData
+│   │   └── Outputs:
+│   │       └── Malawi_Results_Outputs/Malawi_Plots/
+│   │           ├── Components_L2SWBM_All_Components.png
+│   │           ├── Evap_L2SWBM_Plots.png
+│   │           ├── Precip_L2SWBM_Plots.png
+│   │           ├── NatRun_L2SWBM_Plots.png
+│   │           ├── Outflow_L2SWBM_Plots.png
+│   │           └── WaterLevelChange_L2SWBM_Plots.png
+│   │
+│   ├── 03_L2SWBM_Medians_Table.Rmd
+│   │   ├── Loads:
+│   │   │   ├── Config/workflow_config.json
+│   │   │   └── Malawi_Results_Outputs/Malawi_rds_csv_objects/
+│   │   │       └── Malawi_L2SWBM_<data_mode>_<run_id>.RData
+│   │   └── Outputs:
+│   │       └── Malawi_Results_Outputs/Malawi_rds_csv_objects/
+│   │           └── L2SWBM_Medians_Table.csv
+│   │
+│   ├── 04_PER_Histograms_Plots.Rmd
+│   │   ├── Loads:
+│   │   │   ├── Config/workflow_config.json
+│   │   │   └── Malawi_Results_Outputs/Malawi_rds_csv_objects/
+│   │   │       └── L2SWBM_Medians_Table.csv
+│   │   └── Outputs:
+│   │       └── Malawi_Results_Outputs/Malawi_Plots/
+│   │           ├── PERHist_2pages.pdf
+│   │           ├── PERHist_page1.png
+│   │           └── PERHist_page2.png
+│   │
+│   ├── Malawi_Components_plots.Rmd
+│   │   ├── Loads:
+│   │   │   └── Data/L2SWBM_Malawi_data_FINAL.csv
+│   │   └── Outputs:
+│   │       └── Malawi_Results_Outputs/Malawi_Plots/
+│   │           └── Raw component plots, if exported by the user
+│   │
+│   └── Archive
+│       ├── component_timespan_malawi.Rmd
+│       └── Malawi_Components_plots_F.Rmd
+│
+├── Data
+│   ├── L2SWBM_Malawi_data_synthetic.xlsx
+│   ├── L2SWBM_Malawi_data_FINAL.xlsx
+│   ├── L2SWBM_Malawi_data_FINAL.csv
+│   └── Archive
+│       └── Original and intermediate data files
+│
+└── Malawi_Results_Outputs
+    ├── Malawi_rds_csv_objects
+    │   ├── Malawi_L2SWBM_<data_mode>_<run_id>.RData
+    │   ├── jSum.rds
+    │   ├── jSum.csv
+    │   ├── jSample_Joker.rds
+    │   ├── jSample_Joker.csv
+    │   ├── L2SWBM_Medians_Table.csv
+    │   └── Archive
+    │       └── Older model runs and output files
+    │
+    ├── Malawi_Plots
+    │   ├── Components_L2SWBM_All_Components.png
+    │   ├── Evap_L2SWBM_Plots.png
+    │   ├── Precip_L2SWBM_Plots.png
+    │   ├── NatRun_L2SWBM_Plots.png
+    │   ├── Outflow_L2SWBM_Plots.png
+    │   ├── WaterLevelChange_L2SWBM_Plots.png
+    │   ├── PERHist_2pages.pdf
+    │   ├── PERHist_page1.png
+    │   ├── PERHist_page2.png
+    │   └── Archive
+    │       └── Older plot outputs
+    │
+    └── Archive
+        └── Older L2SWBM output files and figures
+```
+
+🎉🔥 NICE WORK!! 🔥🎉
+
+You crushed that section, seriously, great job! 💪🚀
+
+Next, we’re diving into the Copula model, the second project inside:
+
+`/Malawi`
+
+Get ready! 🔥

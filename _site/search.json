@@ -1,0 +1,68 @@
+[
+  {
+    "objectID": "diving_deeper_run_L2SWBM_Malawi.html#quarto",
+    "href": "diving_deeper_run_L2SWBM_Malawi.html#quarto",
+    "title": "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi",
+    "section": "Quarto",
+    "text": "Quarto\n{{&lt;fa envelope&gt;}}",
+    "crumbs": [
+      "Contents",
+      "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi"
+    ]
+  },
+  {
+    "objectID": "diving_deeper_run_L2SWBM_Malawi.html#running-code",
+    "href": "diving_deeper_run_L2SWBM_Malawi.html#running-code",
+    "title": "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi",
+    "section": "Running Code",
+    "text": "Running Code\nWhen you click the Render button a document will be generated that includes both content and the output of embedded code. You can embed code like this:\n\n1 + 1\n\nYou can add options to executable code like this",
+    "crumbs": [
+      "Contents",
+      "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi"
+    ]
+  },
+  {
+    "objectID": "diving_deeper_run_L2SWBM_Malawi.html#setup-development-environment",
+    "href": "diving_deeper_run_L2SWBM_Malawi.html#setup-development-environment",
+    "title": "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi",
+    "section": "Setup: Development Environment",
+    "text": "Setup: Development Environment\nExplain how to prepare the development environment.",
+    "crumbs": [
+      "Contents",
+      "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi"
+    ]
+  },
+  {
+    "objectID": "diving_deeper_run_L2SWBM_Malawi.html#setup-installing-model-code",
+    "href": "diving_deeper_run_L2SWBM_Malawi.html#setup-installing-model-code",
+    "title": "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi",
+    "section": "Setup: Installing Model Code",
+    "text": "Setup: Installing Model Code\nDescribe how to install and organize the L2SWBM model code.",
+    "crumbs": [
+      "Contents",
+      "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi"
+    ]
+  },
+  {
+    "objectID": "diving_deeper_run_L2SWBM_Malawi.html#model-files-structure",
+    "href": "diving_deeper_run_L2SWBM_Malawi.html#model-files-structure",
+    "title": "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi",
+    "section": "Model Files Structure",
+    "text": "Model Files Structure\nExplain the folder structure of the project.",
+    "crumbs": [
+      "Contents",
+      "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi"
+    ]
+  },
+  {
+    "objectID": "diving_deeper_run_L2SWBM_Malawi.html#how-the-model-works",
+    "href": "diving_deeper_run_L2SWBM_Malawi.html#how-the-model-works",
+    "title": "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi",
+    "section": "How the Model Works",
+    "text": "How the Model Works\nDescribe the conceptual workflow of the L2SWBM model.\n\nDiving Deeper: Running the Model for the First Time\nExplain the steps required to run the model.\nHow the Model Works\n\nDescribe the conceptual workflow of the L2SWBM model.\n\n## Diving Deeper: Running the Model for the First Time\n\nExplain the steps required to run the model.\n\n### Step 1: Load libraries\n\n### Step 2: Import data\n\n### Step 3: Run the model\n\n### Step 4: Generate results\n# How the Model Works\n\nDescribe the conceptual workflow of the L2SWBM model.\n\n## Diving Deeper: Running the Model for the First Time\n\nExplain the steps required to run the model.\n\n### Step 1: Load libraries\n\n### Step 2: Import data\n\n### Step 3: Run the model\n\n### Step 4: Generate results\nExample:\nThe echo: false option disables the printing of code (only output is displayed).",
+    "crumbs": [
+      "Contents",
+      "Step by Step: Running the Large Lake Statistical Water Balance Model for Lake Malawi"
+    ]
+  }
+]

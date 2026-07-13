@@ -1,0 +1,74 @@
+project:
+  type: website
+  output-dir: docs
+  resources:
+    - Images/
+
+website:
+  title: "Lake Malawi Documentation"
+  site-url: ""
+  page-navigation: true
+
+  
+  search:
+    location: sidebar
+    type: textbox
+  sidebar:
+    style: docked
+    title: "✉ Lake Malawi Project"
+    collapse-level: 1
+    contents:
+      - section: "1. Malawi L2SWBM"
+        contents:
+          - section: "1.1 Setup"
+            contents:
+              - setup_environment.qmd
+              - setup_Installing_l2swbm_code.qmd
+              - Model_files_structure_v3.qmd
+              - l2swbm_model_v3.qmd
+              - l2swbm_script_01_Malawi_main_L2SWBM_v3.qmd
+              
+          - section: "1.2 Result"
+            contents:
+              - l2swbm_script_02_Components_L2SWBM_v3.qmd
+              - l2swbm_script_03_L2SWBM_Medians_Table_v3.qmd
+              - l2swbm_script_04_PER_Histograms_Plots_v3.qmd
+              - Malawi_Components_plots_v2.qmd
+              - l2swbm_script_files_summary_v3.qmd
+              
+      - section: "2. Malawi COPULA"
+        contents:
+          - section: "2.1 Introduction/setup"
+            contents:
+              - copula_introd.qmd
+              - copula_dev.qmd
+              - copula_instal_model.qmd
+              - copula_file_str.qmd
+              
+          - section: "2.2 Model Scripts"
+            contents:
+              - copula_how_the_model_works.qmd
+              - copula_script_01_main_model.qmd
+              - copula_script_02_back2back_analysis.qmd
+              - copula_script_03_final_forecast_plots.qmd
+              - copula_script_04_correlation_validation.qmd
+              
+          
+     
+#      - section: "3. Malawi DASHBOARD"
+#        contents:
+#          - section: "3.1 Introduction"
+#            contents:
+#              - dashboard_index.qmd
+
+            
+      
+
+
+format:
+  html:
+    theme: cosmo
+    css: Malawi_styles.css
+    include-after-body: footer.html
+    
+    

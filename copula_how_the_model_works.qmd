@@ -1,0 +1,43 @@
+---
+title: "2.2.1 copula how the model works"
+execute:
+  eval: false
+editor: visual
+editor_options: 
+  chunk_output_type: inline
+---
+
+## 
+
+To better understand how the Lake Malawi forecasting model works, please refer to the detailed explanation developed by our colleague Manish for the Mono Lake model. The Lake Malawi forecasting model follows the same general framework, with adjustments made to reflect the specific characteristics of Lake Malawi.
+
+[View Mono Model Explanation](https://manishvenu.github.io/MonoCopula2024/how_the_model_works.html)
+
+------------------------------------------------------------------------
+
+This external resource provides a step-by-step breakdown of the model, including:
+
+-   The concept of copulas
+-   How relationships between water balance components are modeled
+-   How sampling is performed to generate future scenarios
+-   How long-term forecasts are created
+
+The Copula-based approach works by learning the relationships between variables such as precipitation, evaporation, and runoff, and then using those relationships to simulate realistic future conditions.
+
+In general, copulas allow us to model the dependence between variables separately from their individual behavior, making the forecasting framework more flexible and realistic.
+
+------------------------------------------------------------------------
+
+### Why this is helpful
+
+This explanation is especially useful if you want to:
+
+-   Understand the theory behind the model
+-   See how the forecasting process works step by step
+-   Explore how different components interact
+
+------------------------------------------------------------------------
+
+### Recommendation
+
+It is strongly recommended to review this page before running the model, especially if you are new to copula-based forecasting.

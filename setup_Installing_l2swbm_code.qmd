@@ -1,0 +1,71 @@
+---
+title: "1.1.2 Installing Model Code"
+date: today
+author: "Rachel Rubanguka Hoops"
+format: 
+  html
+execute:
+  enabled: false
+editor: visual
+---
+
+### 
+
+In this step, you will download the model code and get it ready to run on your computer.
+
+The code is stored on GitHub, which is a website used to share and manage code. It allows people to easily download the latest version of a project.
+
+For this setup, you do not need to worry about how GitHub works in detail. Just know that we will download the correct version of the code to your computer.
+
+GitHub organizes code into different versions called “branches.” We will use the **public** branch, which contains the version of the model ready for use.
+
+In the next steps, you will download this code from GitHub and set it up on your machine.
+
+:::: callout-note
+::: callout-note
+In general, the setup is expected to work on both Mac and Windows computers, provided that the systems are reasonably up to date.
+:::
+::::
+
+# Getting Started
+
+Want to set things up quickly?\
+\
+1. Download the \*\*public version\*\* of the code from GitHub\
+2. Open the project by clicking the \`.Rproj\` file\
+3. Install any packages when prompted
+
+That’s it , you’re ready to run the model.
+
+# Step by Step Guide
+
+Follow these steps to download and set up the model on your computer.
+
+1.  Go to the GitHub page for the project (public version).
+
+2.  Click the green **“Code”** button and select **“Download ZIP”**.
+
+3.  Extract the downloaded ZIP file and save it somewhere on your computer.
+
+4.  Open the project by double clicking the `.Rproj` file.\
+    This should open the project in RStudio.
+
+5.  In RStudio, go to the **Files** panel and open the `code` folder.
+
+6.  Open the main script file (e.g., `Malawi_main_L2SWBM, Malawi_Model.bug.R`).
+
+<!-- -->
+
+7.  When prompted, install any required packages.
+    - If no prompt appears, go to the **Packages** tab and install them manually.
+
+    - For example, if you want to install `rjags`, Type the following command in the Console, then press Enter:
+
+      ```{r}
+      install.packages("rjags") 
+
+      ```
+
+Once everything is installed, the model is ready to run.
+
+In the next section, we will explain the file structure and how to run the model.
