@@ -24,8 +24,8 @@ In general, the setup is expected to work on both Mac and Windows computers, pro
 Want a quick setup without going through all the steps?
 
 Just install:\
-1. R \
-2. RTools (for Windows only) \
+1. R\
+2. RTools (for Windows only)\
 3. RStudio
 
 Then install the package listed below:

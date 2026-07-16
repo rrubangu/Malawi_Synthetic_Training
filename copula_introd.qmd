@@ -27,25 +27,25 @@ The model uses a multivariate stochastic approach, meaning it preserves the rela
 
 Traditional forecasting methods often rely on historical hydroclimate sequences. While these methods are reliable, they have limitations:
 
--   They are restricted to the length of available historical data\
--   They cannot simulate conditions beyond what has already been observed
+- They are restricted to the length of available historical data\
+- They cannot simulate conditions beyond what has already been observed
 
 Simple random sampling removes these limitations but can produce unrealistic results.
 
 The Copula-based approach provides a balance by:
 
--   Learning from historical data\
--   Preserving relationships between variables\
--   Allowing simulation of a broader range of future conditions
+- Learning from historical data\
+- Preserving relationships between variables\
+- Allowing simulation of a broader range of future conditions
 
 ------------------------------------------------------------------------
 
 ## Key Benefits
 
--   Preserves correlations between water balance components\
--   Enables large-scale simulation of future scenarios\
--   Allows flexibility for climate change and policy scenarios\
--   Produces physically realistic forecasts
+- Preserves correlations between water balance components\
+- Enables large-scale simulation of future scenarios\
+- Allows flexibility for climate change and policy scenarios\
+- Produces physically realistic forecasts
 
 ------------------------------------------------------------------------
 
@@ -59,44 +59,44 @@ This documentation explains how the forecasting model works and how to install, 
 
 ### Setup: Development Environment
 
--   Quick Start\
--   Step-by-Step Guide
+- Quick Start\
+- Step-by-Step Guide
 
 ### Setup: Installing Model Code
 
--   Step-by-Step Guide
+- Step-by-Step Guide
 
 ### Model Structure
 
--   Model Files Overview\
--   Data\
--   Parameters and Outputs\
--   Code\
--   Documentation
+- Model Files Overview\
+- Data\
+- Parameters and Outputs\
+- Code\
+- Documentation
 
 ### How the Model Works
 
--   Copula Concept\
--   Marginal Distributions\
--   Understanding Model Assumptions\
--   Copula Structure\
--   Sampling Process\
--   Generating Long-Term Forecasts
+- Copula Concept\
+- Marginal Distributions\
+- Understanding Model Assumptions\
+- Copula Structure\
+- Sampling Process\
+- Generating Long-Term Forecasts
 
 ### Running the Model
 
--   Initial Setup\
--   Configuration\
--   Data Preparation\
--   Running the Model\
--   Post-Processing Results
+- Initial Setup\
+- Configuration\
+- Data Preparation\
+- Running the Model\
+- Post-Processing Results
 
 ### Example Workflows
 
--   First Forecast Simulation\
--   Back-to-Back Forecast Analysis\
--   Climate Scenario Forecasting\
--   Diversion Scenario Forecasting
+- First Forecast Simulation\
+- Back-to-Back Forecast Analysis\
+- Climate Scenario Forecasting\
+- Diversion Scenario Forecasting
 
 ------------------------------------------------------------------------
 

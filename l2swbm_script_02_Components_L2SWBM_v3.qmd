@@ -45,6 +45,44 @@ The only line the user should normally change is `main_directory`. This should p
 main_directory <- "/path/to/Malawi/L2SWBM"
 ```
 
+::: callout-note
+## Set Your Project Directory
+
+Before running the script, update the following line to the location of your **L2SWBM** project folder:
+
+``` r
+main_directory <- "/path/to/Malawi/L2SWBM"
+```
+
+For example:
+
+``` r
+main_directory <- "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/Malawi_Final_Candidate_A/Malawi/L2SWBM"
+```
+
+You can find your project path by:
+
+- **Using R:** If your working directory is already the **L2SWBM** project folder, run:
+
+  ``` r
+  getwd()
+  ```
+
+  This returns the full path to your current working directory.
+
+- **Using R (recommended):** Run:
+
+  ``` r
+  normalizePath(".")
+  ```
+
+  This returns the absolute path to your current working directory in a format that can be copied directly into `main_directory`.
+
+- **Using Finder (macOS):** Open the **L2SWBM** folder, right-click it while holding the **Option** key, then select **Copy "L2SWBM" as Pathname**. Paste the copied path into `main_directory`.
+
+- **Using File Explorer (Windows):** Open the **L2SWBM** folder, click the address bar to display the full path, copy it, and paste it into `main_directory`. Alternatively, hold **Shift**, right-click the folder, and select **Copy as path**.
+:::
+
 ### Load workflow settings
 
 The plotting script reads `Config/workflow_config.json`, which is created by the main L2SWBM script. This keeps the plotting workflow synchronized with the model run, including the selected data mode, output folders, plot labels, and synthetic-data note.

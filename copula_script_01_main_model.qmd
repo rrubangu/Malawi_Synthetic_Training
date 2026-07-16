@@ -41,6 +41,29 @@ The user-control block defines the local Copula project folder, the active trial
 
 For a normal fresh run, `run_from_scratch` should be `TRUE`. The `trial_name` must match a corresponding JSON parameter file in the `params` folder.
 
+::: callout-note
+## Set Your Project Directory
+
+Before running the script, update:
+
+``` r
+main_directory <- "/path/to/Malawi/Copula"
+```
+
+For example:
+
+``` r
+main_directory <- "/Users/rrubangu/Library/CloudStorage/Dropbox-UniversityofMichigan/Rachel Hoops/Malawi_Final_Candidate_A/Malawi/Copula"
+```
+
+To find your project path:
+
+- **In R**, run `getwd()` if your working directory is already the **Copula** folder.
+- **In R**, run `normalizePath(".")` to get the full path to the current working directory.
+- **On macOS**, copy the folder path using **Option + Right-click → Copy "Copula" as Pathname**.
+- **On Windows**, use **Shift + Right-click → Copy as path**.
+:::
+
 ```{r user-controls}
 # =========================
 # USER ONLY CHANGES THIS LINE

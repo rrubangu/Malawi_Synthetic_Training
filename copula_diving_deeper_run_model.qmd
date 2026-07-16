@@ -11,9 +11,9 @@ editor_options:
 
 At this stage, you should be familiar with:
 
--   The structure of the model files
--   Basic use of R and RStudio
--   The general idea behind the copula-based forecasting approach
+- The structure of the model files
+- Basic use of R and RStudio
+- The general idea behind the copula-based forecasting approach
 
 In this section, we walk through one example of how to run the Lake Malawi forecasting model.
 
@@ -570,17 +570,17 @@ This file should be run **after** the setup and data formatting steps from the m
 
 In this file, we:
 
--   load the saved model setup
+- load the saved model setup
 
--   choose which simulation results to use
+- choose which simulation results to use
 
--   read and clean the Lake Malawi data
+- read and clean the Lake Malawi data
 
--   prepare the starting lake level
+- prepare the starting lake level
 
--   simulate water levels forward through time
+- simulate water levels forward through time
 
--   compare simulated and observed lake levels in a final plot
+- compare simulated and observed lake levels in a final plot
 
 # Initial Setup
 
@@ -840,92 +840,92 @@ pb$tick(0)
 
 This is the core of the script. For each month, the code:
 
--   determines the current date
+- determines the current date
 
--   calculates the number of seconds in that month
+- calculates the number of seconds in that month
 
--   computes lake area from the current stage
+- computes lake area from the current stage
 
--   converts runoff/inflow from cubic meters per second into millimeters per month
+- converts runoff/inflow from cubic meters per second into millimeters per month
 
--   computes outflow from the rating curve and converts it into millimeters per month
+- computes outflow from the rating curve and converts it into millimeters per month
 
--   updates the lake level using the water balance equation
+- updates the lake level using the water balance equation
 
-    ```{r }
-    # The large commented-out block below shows earlier versions of the update logic
-    # and can be useful for tracking how the model equation evolved over time
+  ```{r }
+  # The large commented-out block below shows earlier versions of the update logic
+  # and can be useful for tracking how the model equation evolved over time
 
-    # for (j in 1:(nrow(z)-1)){           ## Loop through rows (months)
-    #   V[j,] <- stage2stor(z[j,], SSAS=SSAS)  ## Calculate storage in ac-ft
-    #   A[j,] <- stage2area(z[j,], SSAS=SSAS)  ## Calculate area in ac
-    #   
-    #   #A[j,] <- 1 # Add Area od lake Malawi 296000000000
-    #   #A[j,] <- 296000000000 # Add Area od lake Malawi 296000000000 ####################################March 5th
-    #   
-    #   #z[j+1,] <- z[j,]+(simList[[1]][j,]/1000*A[j,])-(simList[[2]][j,]/1000*A[j,])+simList[[3]][j,]/1000*A[j,]+simList[[4]][j,]/1000
-    #   # Original Method
-    #   #z[j+1,] <- z[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]+simList[[4]][j,]
-    #   #V[j+1,] <- V[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]*A[j,]+simList[[4]][j,] ######### Addede march 5th
-    #   
-    #   #z[j+1,] <- z[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]*A[j,]+simList[[4]][j,]# 
-    #   
-    #   # if simList is mm/month
-    #   #z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + simList[[3]][j,] + simList[[4]][j,]) / 1000
-    #   z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + NR_mm + simList[[4]][j,] - div_mm_mat[j+1, ]) / 1000
-    # 
-    #   # Interpretation of terms:
-    #   # z[j+1,]        = next month's lake level
-    #   # z[j,]          = current month's lake level
-    #   # simList[[1]]   = precipitation
-    #   # simList[[2]]   = evaporation
-    #   # simList[[3]]   = runoff/inflow
-    #   # simList[[4]]   = model error / residual
-    #   # SSAS           = stage-storage-area relationship
-    #   
-    #   pb$tick()
-    # }
+  # for (j in 1:(nrow(z)-1)){           ## Loop through rows (months)
+  #   V[j,] <- stage2stor(z[j,], SSAS=SSAS)  ## Calculate storage in ac-ft
+  #   A[j,] <- stage2area(z[j,], SSAS=SSAS)  ## Calculate area in ac
+  #   
+  #   #A[j,] <- 1 # Add Area od lake Malawi 296000000000
+  #   #A[j,] <- 296000000000 # Add Area od lake Malawi 296000000000 ####################################March 5th
+  #   
+  #   #z[j+1,] <- z[j,]+(simList[[1]][j,]/1000*A[j,])-(simList[[2]][j,]/1000*A[j,])+simList[[3]][j,]/1000*A[j,]+simList[[4]][j,]/1000
+  #   # Original Method
+  #   #z[j+1,] <- z[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]+simList[[4]][j,]
+  #   #V[j+1,] <- V[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]*A[j,]+simList[[4]][j,] ######### Addede march 5th
+  #   
+  #   #z[j+1,] <- z[j,]+(simList[[1]][j,]*A[j,])-(simList[[2]][j,]*A[j,])+simList[[3]][j,]*A[j,]+simList[[4]][j,]# 
+  #   
+  #   # if simList is mm/month
+  #   #z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + simList[[3]][j,] + simList[[4]][j,]) / 1000
+  #   z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + NR_mm + simList[[4]][j,] - div_mm_mat[j+1, ]) / 1000
+  # 
+  #   # Interpretation of terms:
+  #   # z[j+1,]        = next month's lake level
+  #   # z[j,]          = current month's lake level
+  #   # simList[[1]]   = precipitation
+  #   # simList[[2]]   = evaporation
+  #   # simList[[3]]   = runoff/inflow
+  #   # simList[[4]]   = model error / residual
+  #   # SSAS           = stage-storage-area relationship
+  #   
+  #   pb$tick()
+  # }
 
-    # Define the simulation calendar start date
-    start_date <- as.Date(sprintf("%04d-01-01", params$sim_0))
+  # Define the simulation calendar start date
+  start_date <- as.Date(sprintf("%04d-01-01", params$sim_0))
 
-    # Print dimensions for checking
-    cat("nrow(z) =", nrow(z), "\n")
-    print(sapply(simList, dim))
+  # Print dimensions for checking
+  cat("nrow(z) =", nrow(z), "\n")
+  print(sapply(simList, dim))
 
-    # Use a safe upper limit in case the simulation object is shorter than expected
-    max_j <- min(nrow(z) - 1, nrow(simList[[1]]))
+  # Use a safe upper limit in case the simulation object is shorter than expected
+  max_j <- min(nrow(z) - 1, nrow(simList[[1]]))
 
-    for (j in 1:max_j) {
-      
-      # Current simulation date
-      cur_date <- start_date %m+% months(j - 1)
-      
-      # Number of seconds in this month
-      sec_in_month <- as.numeric(difftime(cur_date %m+% months(1), cur_date, units="secs"))
-      
-      # Compute lake area from current stage
-      # z is in meters and A is returned in m^2
-      A[j,] <- stage2area(z[j,], SSAS=SSAS)
-      
-      # Convert runoff/inflow from m^3/s into mm/month
-      NR_mm <- simList[[3]][j,] * sec_in_month / A[j,] * 1000
-      
-      # Compute outflow using the rating curve
-      # Then convert from m^3/s into mm/month
-      Q_m3s <- 30.285 * pmax(z[j,] - 470.8, 0)^(1.9145)
-      #Q_m3s <- 30.285 * pmax((z[j, ] / 1000) - 470.8, 0)^(1.9145)
-      div_mm <- Q_m3s * sec_in_month / A[j,] * 1000
-      
-      # Update lake level in meters
-      # Precipitation, evaporation, runoff, diversion, and error are combined
-      # as a monthly water balance
-      z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + NR_mm - div_mm + simList[[4]][j,] ) / 1000
-      
-      # Advance progress bar
-      pb$tick()
-    }
-    ```
+  for (j in 1:max_j) {
+    
+    # Current simulation date
+    cur_date <- start_date %m+% months(j - 1)
+    
+    # Number of seconds in this month
+    sec_in_month <- as.numeric(difftime(cur_date %m+% months(1), cur_date, units="secs"))
+    
+    # Compute lake area from current stage
+    # z is in meters and A is returned in m^2
+    A[j,] <- stage2area(z[j,], SSAS=SSAS)
+    
+    # Convert runoff/inflow from m^3/s into mm/month
+    NR_mm <- simList[[3]][j,] * sec_in_month / A[j,] * 1000
+    
+    # Compute outflow using the rating curve
+    # Then convert from m^3/s into mm/month
+    Q_m3s <- 30.285 * pmax(z[j,] - 470.8, 0)^(1.9145)
+    #Q_m3s <- 30.285 * pmax((z[j, ] / 1000) - 470.8, 0)^(1.9145)
+    div_mm <- Q_m3s * sec_in_month / A[j,] * 1000
+    
+    # Update lake level in meters
+    # Precipitation, evaporation, runoff, diversion, and error are combined
+    # as a monthly water balance
+    z[j+1,] <- z[j,] + (simList[[1]][j,] - simList[[2]][j,] + NR_mm - div_mm + simList[[4]][j,] ) / 1000
+    
+    # Advance progress bar
+    pb$tick()
+  }
+  ```
 
 # Plotting the Water Level Result
 
@@ -993,13 +993,13 @@ pdf(file = plotname, height = 6, width = 9, paper = "special")
 
 The last step produces the figure. It shows:
 
--   many simulated sample paths in light grey
+- many simulated sample paths in light grey
 
--   one highlighted sample in dark grey
+- one highlighted sample in dark grey
 
--   the median simulated series in red
+- the median simulated series in red
 
--   the observed lake level in black
+- the observed lake level in black
 
 This helps students see both the range of modeled futures and how they compare with observations.
 
@@ -1065,13 +1065,13 @@ cat("Saved:", normalizePath(plotname), "\n")
 
 This structure has the following chunks, go ahead a run each:
 
--   setup
--   initialize
--   simulate
--   prepare plotting objects
--   open output device
--   draw plot
--   save or show plot
+- setup
+- initialize
+- simulate
+- prepare plotting objects
+- open output device
+- draw plot
+- save or show plot
 
 ```{r , include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)

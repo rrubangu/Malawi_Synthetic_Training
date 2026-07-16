@@ -39,25 +39,25 @@ You are now ready to run the model.
 
 3.  Extract the downloaded files and place them in a suitable location on your computer
 
-    -   Note: The project may grow in size over time
+    - Note: The project may grow in size over time
 
 4.  Open the project by double-clicking the `.RProj` file
 
-    -   This will open the project in RStudio
-    -   Always open the model this way to ensure everything runs correctly
+    - This will open the project in RStudio
+    - Always open the model this way to ensure everything runs correctly
 
 5.  In RStudio, go to the **Files** tab and open the `Code` folder
 
 6.  Open the main Copula script files:
 
-    -   `01_Malawi_Copula.Rmd`
-    -   `02_Malawi_Copula_Back2Back_Analysis.Rmd`
-    -   `03_Try_Copula_Final.Rmd`
-    -   `04_Malawi_Copula_Correlation_Validation_Final.Rmd`
+    - `01_Malawi_Copula.Rmd`
+    - `02_Malawi_Copula_Back2Back_Analysis.Rmd`
+    - `03_Try_Copula_Final.Rmd`
+    - `04_Malawi_Copula_Correlation_Validation_Final.Rmd`
 
 7.  When prompted, install any required packages
 
-    -   If no prompt appears, go to the **Packages** tab and install them manually
+    - If no prompt appears, go to the **Packages** tab and install them manually
 
 Once this is complete, the model is ready to run.
 

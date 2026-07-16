@@ -17,10 +17,10 @@ To better understand how the Lake Malawi forecasting model works, please refer t
 
 This external resource provides a step-by-step breakdown of the model, including:
 
--   The concept of copulas
--   How relationships between water balance components are modeled
--   How sampling is performed to generate future scenarios
--   How long-term forecasts are created
+- The concept of copulas
+- How relationships between water balance components are modeled
+- How sampling is performed to generate future scenarios
+- How long-term forecasts are created
 
 The Copula-based approach works by learning the relationships between variables such as precipitation, evaporation, and runoff, and then using those relationships to simulate realistic future conditions.
 
@@ -32,9 +32,9 @@ In general, copulas allow us to model the dependence between variables separatel
 
 This explanation is especially useful if you want to:
 
--   Understand the theory behind the model
--   See how the forecasting process works step by step
--   Explore how different components interact
+- Understand the theory behind the model
+- See how the forecasting process works step by step
+- Explore how different components interact
 
 ------------------------------------------------------------------------
 
