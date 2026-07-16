@@ -457,3 +457,21 @@ This figure compares the monthly relationship between precipitation and evaporat
 When this script finishes successfully, the Copula correlation-validation plots have been saved to the active trial’s `plots` folder.
 
 These plots provide a visual check that the Copula-generated simulations preserve the monthly relationships among precipitation, evaporation, and natural runoff.
+
+<h1 align="center">
+
+🎉🔥 CONGRATULATIONS — YOU DID IT!! 🔥🎉 😊
+
+</h1>
+
+You have successfully completed this section! 💪🚀
+
+Great work exploring the model workflow and building your understanding of the key components! 🌟
+
+If you have any questions, need clarification, or would like additional support, please reach out:
+
+📧 **Rachel Hoops:** [rrubangu\@umich.edu](mailto:rrubangu@umich.edu)\
+📧 **Hunter Wilkes:** [hwilkes\@umich.edu](mailto:hwilkes@umich.edu)\
+📧 **Dr. Andrew:** [drewgron\@umich.edu](mailto:drewgron@umich.edu)
+
+🎯 **Excellent work — thank you for your dedication and commitment!** 🚀😊
